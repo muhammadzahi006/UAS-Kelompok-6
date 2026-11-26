@@ -10,6 +10,9 @@ import {
   CheckCircle2,
   Eye,
   Loader2,
+  Pencil,
+  Trash2,
+  AlertTriangle,
 } from "lucide-react";
 import { formatDuration } from "@/lib/utils";
 import R2FileUploader from "@/components/upload/R2FileUploader";
@@ -49,13 +52,17 @@ export default function CurriculumBuilder({ course }: CurriculumBuilderProps) {
   const [isPublished, setIsPublished] = useState(course.isPublished);
   const [isPublishing, setIsPublishing] = useState(false);
 
-  // New section state
+  // New/Edit section state
   const [isAddingSection, setIsAddingSection] = useState(false);
   const [sectionTitle, setSectionTitle] = useState("");
   const [isSubmittingSection, setIsSubmittingSection] = useState(false);
+  const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
+  const [editingSectionTitle, setEditingSectionTitle] = useState("");
+  const [isUpdatingSection, setIsUpdatingSection] = useState(false);
 
-  // New lesson modal state
+  // New/Edit lesson modal state
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
+  const [editingLesson, setEditingLesson] = useState<{ sectionId: string; lessonId: string } | null>(null);
   const [lessonTitle, setLessonTitle] = useState("");
   const [lessonDesc, setLessonDesc] = useState("");
   const [lessonVideoUrl, setLessonVideoUrl] = useState("");
@@ -63,6 +70,15 @@ export default function CurriculumBuilder({ course }: CurriculumBuilderProps) {
   const [lessonIsPreview, setLessonIsPreview] = useState(false);
   const [lessonAttachments, setLessonAttachments] = useState("");
   const [isSubmittingLesson, setIsSubmittingLesson] = useState(false);
+
+  // Delete confirmation modal state
+  const [deleteTarget, setDeleteTarget] = useState<{
+    type: "section" | "lesson";
+    id: string;
+    sectionId?: string;
+    title: string;
+  } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Toggle publish
   const handleTogglePublish = async () => {
@@ -112,15 +128,87 @@ export default function CurriculumBuilder({ course }: CurriculumBuilderProps) {
     }
   };
 
-  // Add Lesson
-  const handleAddLesson = async (e: React.FormEvent) => {
+  // Edit Section
+  const handleStartEditSection = (section: Section) => {
+    setEditingSectionId(section.id);
+    setEditingSectionTitle(section.title);
+  };
+
+  const handleUpdateSection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSectionId || !editingSectionTitle.trim()) return;
+
+    setIsUpdatingSection(true);
+    try {
+      const res = await fetch(`/api/sections/${editingSectionId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: editingSectionTitle.trim() }),
+      });
+
+      if (res.ok) {
+        const updated = await res.json();
+        setSections((prev) =>
+          prev.map((sec) =>
+            sec.id === editingSectionId ? { ...sec, title: updated.title } : sec
+          )
+        );
+        setEditingSectionId(null);
+        setEditingSectionTitle("");
+        router.refresh();
+      } else {
+        const data = await res.json();
+        alert(data.error || "Gagal memperbarui modul.");
+      }
+    } catch {
+      alert("Gagal memperbarui modul.");
+    } finally {
+      setIsUpdatingSection(false);
+    }
+  };
+
+  const resetLessonModal = () => {
+    setLessonTitle("");
+    setLessonDesc("");
+    setLessonVideoUrl("");
+    setLessonDuration(300);
+    setLessonIsPreview(false);
+    setLessonAttachments("");
+    setActiveSectionId(null);
+    setEditingLesson(null);
+  };
+
+  const openAddLessonModal = (sectionId: string) => {
+    resetLessonModal();
+    setActiveSectionId(sectionId);
+  };
+
+  const openEditLessonModal = (sectionId: string, lesson: Lesson) => {
+    setEditingLesson({ sectionId, lessonId: lesson.id });
+    setActiveSectionId(sectionId);
+    setLessonTitle(lesson.title);
+    setLessonDesc(lesson.description || "");
+    setLessonVideoUrl(lesson.videoUrl || "");
+    setLessonDuration(lesson.duration || 300);
+    setLessonIsPreview(Boolean(lesson.isPreview));
+    setLessonAttachments(lesson.attachments || "");
+  };
+
+  // Add or Update Lesson
+  const handleSaveLesson = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeSectionId || !lessonTitle.trim()) return;
 
     setIsSubmittingLesson(true);
     try {
-      const res = await fetch(`/api/sections/${activeSectionId}/lessons`, {
-        method: "POST",
+      const isEditing = Boolean(editingLesson);
+      const url = isEditing
+        ? `/api/lessons/${editingLesson!.lessonId}`
+        : `/api/sections/${activeSectionId}/lessons`;
+      const method = isEditing ? "PUT" : "POST";
+
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: lessonTitle.trim(),
@@ -133,28 +221,69 @@ export default function CurriculumBuilder({ course }: CurriculumBuilderProps) {
       });
 
       if (res.ok) {
-        const newLesson = await res.json();
+        const savedLesson = await res.json();
         setSections((prev) =>
-          prev.map((sec) =>
-            sec.id === activeSectionId
-              ? { ...sec, lessons: [...sec.lessons, newLesson] }
-              : sec
-          )
+          prev.map((sec) => {
+            if (sec.id !== activeSectionId) return sec;
+            if (isEditing) {
+              return {
+                ...sec,
+                lessons: sec.lessons.map((l) =>
+                  l.id === savedLesson.id ? savedLesson : l
+                ),
+              };
+            }
+            return { ...sec, lessons: [...sec.lessons, savedLesson] };
+          })
         );
-        // Reset modal form
-        setLessonTitle("");
-        setLessonDesc("");
-        setLessonVideoUrl("");
-        setLessonDuration(300);
-        setLessonIsPreview(false);
-        setLessonAttachments("");
-        setActiveSectionId(null);
+        resetLessonModal();
         router.refresh();
+      } else {
+        const data = await res.json();
+        alert(data.error || "Gagal menyimpan pelajaran.");
       }
-    } catch (err) {
-      alert("Gagal menambah pelajaran.");
+    } catch {
+      alert("Gagal menyimpan pelajaran.");
     } finally {
       setIsSubmittingLesson(false);
+    }
+  };
+
+  // Confirm Delete Section or Lesson
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+
+    setIsDeleting(true);
+    try {
+      const endpoint =
+        deleteTarget.type === "section"
+          ? `/api/sections/${deleteTarget.id}`
+          : `/api/lessons/${deleteTarget.id}`;
+
+      const res = await fetch(endpoint, { method: "DELETE" });
+
+      if (res.ok) {
+        if (deleteTarget.type === "section") {
+          setSections((prev) => prev.filter((s) => s.id !== deleteTarget.id));
+        } else {
+          setSections((prev) =>
+            prev.map((s) =>
+              s.id === deleteTarget.sectionId
+                ? { ...s, lessons: s.lessons.filter((l) => l.id !== deleteTarget.id) }
+                : s
+            )
+          );
+        }
+        setDeleteTarget(null);
+        router.refresh();
+      } else {
+        const data = await res.json();
+        alert(data.error || "Gagal menghapus item.");
+      }
+    } catch {
+      alert("Gagal menghapus item.");
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -219,26 +348,84 @@ export default function CurriculumBuilder({ course }: CurriculumBuilderProps) {
             className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden"
           >
             {/* Section Header */}
-            <div className="p-5 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <span className="w-7 h-7 rounded-lg bg-brand-500 text-white font-bold text-xs flex items-center justify-center">
-                  {idx + 1}
-                </span>
-                <h3 className="font-bold text-slate-900 text-base">
-                  {section.title}
-                </h3>
-                <span className="text-xs text-slate-500">
-                  ({section.lessons.length} Pelajaran)
-                </span>
-              </div>
+            <div className="p-5 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              {editingSectionId === section.id ? (
+                <form
+                  onSubmit={handleUpdateSection}
+                  className="flex items-center gap-2 flex-1 min-w-[240px]"
+                >
+                  <span className="w-7 h-7 rounded-lg bg-brand-500 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                    {idx + 1}
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    value={editingSectionTitle}
+                    onChange={(e) => setEditingSectionTitle(e.target.value)}
+                    className="flex-1 px-3 py-1.5 text-sm bg-white border border-brand-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isUpdatingSection}
+                    className="px-3 py-1.5 bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs rounded-lg transition-colors"
+                  >
+                    {isUpdatingSection ? "Menyimpan..." : "Simpan"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingSectionId(null)}
+                    className="px-3 py-1.5 text-slate-600 hover:bg-slate-200 font-bold text-xs rounded-lg transition-colors"
+                  >
+                    Batal
+                  </button>
+                </form>
+              ) : (
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-7 h-7 rounded-lg bg-brand-500 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                    {idx + 1}
+                  </span>
+                  <h3 className="font-bold text-slate-900 text-base truncate">
+                    {section.title}
+                  </h3>
+                  <span className="text-xs text-slate-500 shrink-0">
+                    ({section.lessons.length} Pelajaran)
+                  </span>
+                </div>
+              )}
 
-              <button
-                onClick={() => setActiveSectionId(section.id)}
-                className="px-3 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-600 font-bold text-xs rounded-lg transition-colors flex items-center gap-1.5"
-              >
-                <PlusCircle className="w-3.5 h-3.5" />
-                <span>Tambah Pelajaran</span>
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleStartEditSection(section)}
+                  className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                  title="Edit Nama Modul"
+                >
+                  <Pencil className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDeleteTarget({
+                      type: "section",
+                      id: section.id,
+                      title: section.title,
+                    })
+                  }
+                  className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                  title="Hapus Modul"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAddLessonModal(section.id)}
+                  className="px-3 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-600 font-bold text-xs rounded-lg transition-colors flex items-center gap-1.5"
+                >
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  <span>Tambah Pelajaran</span>
+                </button>
+              </div>
             </div>
 
             {/* Lessons List inside Section */}
@@ -263,16 +450,39 @@ export default function CurriculumBuilder({ course }: CurriculumBuilderProps) {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0">
                       {lesson.isPreview && (
                         <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-bold rounded">
                           Pratinjau Gratis
                         </span>
                       )}
-                      <span className="text-xs text-slate-500 font-mono flex items-center gap-1">
+                      <span className="text-xs text-slate-500 font-mono flex items-center gap-1 mr-1">
                         <Clock className="w-3.5 h-3.5" />
                         {formatDuration(lesson.duration)}
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => openEditLessonModal(section.id, lesson)}
+                        className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                        title="Edit Materi Pelajaran"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDeleteTarget({
+                            type: "lesson",
+                            id: lesson.id,
+                            sectionId: section.id,
+                            title: lesson.title,
+                          })
+                        }
+                        className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                        title="Hapus Materi Pelajaran"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
                 ))
@@ -331,20 +541,22 @@ export default function CurriculumBuilder({ course }: CurriculumBuilderProps) {
         )}
       </div>
 
-      {/* Add Lesson Modal */}
+      {/* Add/Edit Lesson Modal */}
       {activeSectionId && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white max-w-xl w-full rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 my-8 animate-in fade-in zoom-in-95">
             <div>
               <h3 className="text-xl font-bold text-slate-900">
-                Tambah Pelajaran Video Baru
+                {editingLesson
+                  ? "Edit Materi Pelajaran"
+                  : "Tambah Pelajaran Video Baru"}
               </h3>
               <p className="text-xs text-slate-500 mt-1">
                 Video materi akan di-streaming dengan latensi rendah melalui Cloudflare R2.
               </p>
             </div>
 
-            <form onSubmit={handleAddLesson} className="space-y-4">
+            <form onSubmit={handleSaveLesson} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold uppercase text-slate-700 mb-1">
                   Judul Pelajaran *
@@ -427,7 +639,7 @@ export default function CurriculumBuilder({ course }: CurriculumBuilderProps) {
               <div className="pt-4 flex items-center justify-end gap-2 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setActiveSectionId(null)}
+                  onClick={resetLessonModal}
                   className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
                 >
                   Batal
@@ -437,10 +649,67 @@ export default function CurriculumBuilder({ course }: CurriculumBuilderProps) {
                   disabled={isSubmittingLesson}
                   className="px-5 py-2 bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs rounded-xl shadow-sm transition-all"
                 >
-                  {isSubmittingLesson ? "Menyimpan Pelajaran..." : "Simpan Pelajaran"}
+                  {isSubmittingLesson
+                    ? "Menyimpan..."
+                    : editingLesson
+                    ? "Simpan Perubahan"
+                    : "Simpan Pelajaran"}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Section/Lesson Confirmation Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white max-w-md w-full rounded-3xl p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">
+                  Hapus {deleteTarget.type === "section" ? "Modul" : "Pelajaran"}?
+                </h3>
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                  Anda yakin ingin menghapus{" "}
+                  <strong className="text-slate-800">&ldquo;{deleteTarget.title}&rdquo;</strong>?
+                  {deleteTarget.type === "section" &&
+                    " Semua pelajaran di dalam modul ini juga akan ikut terhapus."}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Menghapus...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Ya, Hapus</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}

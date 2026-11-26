@@ -66,3 +66,36 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
+export async function DELETE(req: NextRequest) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || user.role !== "ADMIN") {
+      return NextResponse.json({ error: "Akses ditolak" }, { status: 403 });
+    }
+
+    const { userId } = await req.json();
+    if (!userId) {
+      return NextResponse.json({ error: "ID pengguna wajib diisi" }, { status: 400 });
+    }
+
+    if (userId === user.id) {
+      return NextResponse.json(
+        { error: "Anda tidak dapat menghapus akun Anda sendiri" },
+        { status: 400 }
+      );
+    }
+
+    const target = await prisma.user.findUnique({ where: { id: userId } });
+    if (!target) {
+      return NextResponse.json({ error: "Pengguna tidak ditemukan" }, { status: 404 });
+    }
+
+    await prisma.user.delete({ where: { id: userId } });
+
+    return NextResponse.json({ message: "Pengguna berhasil dihapus" });
+  } catch (error: any) {
+    console.error("Delete user error:", error);
+    return NextResponse.json({ error: "Gagal menghapus pengguna" }, { status: 500 });
+  }
+}
+

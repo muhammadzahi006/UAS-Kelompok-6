@@ -68,7 +68,11 @@ export default function CourseForm({ categories, initialData }: CourseFormProps)
         throw new Error(data.error || "Gagal menyimpan kursus");
       }
 
-      router.push(`/pengajar/courses/${data.id}/curriculum`);
+      if (initialData?.id) {
+        router.push("/pengajar/dashboard");
+      } else {
+        router.push(`/pengajar/courses/${data.id}/curriculum`);
+      }
       router.refresh();
     } catch (err: any) {
       setErrorMessage(err.message || "Terjadi kesalahan saat menyimpan");
@@ -231,7 +235,9 @@ export default function CourseForm({ categories, initialData }: CourseFormProps)
             </>
           ) : (
             <>
-              <span>Simpan & Lanjut ke Kurikulum</span>
+              <span>
+                {initialData?.id ? "Simpan Perubahan" : "Simpan & Lanjut ke Kurikulum"}
+              </span>
               <ArrowRight className="w-4 h-4" />
             </>
           )}

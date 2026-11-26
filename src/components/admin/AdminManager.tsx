@@ -72,6 +72,31 @@ export default function AdminManager({
     }
   };
 
+  // Handle user delete
+  const handleDeleteUser = async (userId: string, userName: string) => {
+    if (!confirm(`Apakah Anda yakin ingin menghapus pengguna "${userName}"? Semua data terkait pengguna ini akan terhapus.`)) {
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+
+      if (res.ok) {
+        setUsersList((prev) => prev.filter((u) => u.id !== userId));
+        router.refresh();
+      } else {
+        const data = await res.json();
+        alert(data.error || "Gagal menghapus pengguna.");
+      }
+    } catch {
+      alert("Gagal menghapus pengguna.");
+    }
+  };
+
   // Handle course publish toggle
   const handleToggleCoursePublish = async (courseId: string, currentStatus: boolean) => {
     try {
@@ -293,7 +318,7 @@ export default function AdminManager({
                   <th className="py-3 px-4">Role Saat Ini</th>
                   <th className="py-3 px-4">Aktivitas</th>
                   <th className="py-3 px-4">Terdaftar</th>
-                  <th className="py-3 px-4 text-right">Ubah Peran</th>
+                  <th className="py-3 px-4 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -335,15 +360,25 @@ export default function AdminManager({
                       {new Date(u.createdAt).toLocaleDateString("id-ID")}
                     </td>
                     <td className="py-3 px-4 text-right">
-                      <select
-                        value={u.role}
-                        onChange={(e) => handleRoleChange(u.id, e.target.value)}
-                        className="py-1 px-2 text-[11px] font-semibold bg-white border border-slate-300 rounded-lg hover:border-purple-400 focus:outline-none focus:ring-1 focus:ring-purple-500"
-                      >
-                        <option value="MURID">Jadikan Murid</option>
-                        <option value="PENGAJAR">Jadikan Pengajar</option>
-                        <option value="ADMIN">Jadikan Admin</option>
-                      </select>
+                      <div className="inline-flex items-center gap-2">
+                        <select
+                          value={u.role}
+                          onChange={(e) => handleRoleChange(u.id, e.target.value)}
+                          className="py-1 px-2 text-[11px] font-semibold bg-white border border-slate-300 rounded-lg hover:border-purple-400 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                        >
+                          <option value="MURID">Jadikan Murid</option>
+                          <option value="PENGAJAR">Jadikan Pengajar</option>
+                          <option value="ADMIN">Jadikan Admin</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteUser(u.id, u.name)}
+                          className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+                          title="Hapus Pengguna"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

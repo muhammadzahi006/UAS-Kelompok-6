@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import {
   Plus,
   Trash2,
+  Pencil,
   CheckCircle,
   AlertCircle,
   BookOpen,
@@ -66,10 +67,12 @@ export default function PengajarQuizPage() {
 
   // Form state
   const [showQuizForm, setShowQuizForm] = useState(false);
+  const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
   const [quizForm, setQuizForm] = useState({ title: "", description: "", passingScore: 70 });
   const [savingQuiz, setSavingQuiz] = useState(false);
 
   const [addingQTo, setAddingQTo] = useState<string | null>(null);
+  const [editingQuestion, setEditingQuestion] = useState<{ quizId: string; questionId: string } | null>(null);
   const [qForm, setQForm] = useState({
     text: "",
     explanation: "",
@@ -118,23 +121,28 @@ export default function PengajarQuizPage() {
     );
   };
 
-  const handleCreateQuiz = async (e: React.FormEvent) => {
+  const handleCreateOrUpdateQuiz = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingQuiz(true);
     setError("");
     try {
-      const res = await fetch("/api/quizzes", {
-        method: "POST",
+      const isEditing = Boolean(editingQuizId);
+      const url = isEditing ? `/api/quizzes/${editingQuizId}` : "/api/quizzes";
+      const method = isEditing ? "PUT" : "POST";
+
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...quizForm, courseId }),
+        body: JSON.stringify(isEditing ? quizForm : { ...quizForm, courseId }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Gagal membuat kuis");
+        setError(data.error || "Gagal menyimpan kuis");
         return;
       }
-      setSuccess("Kuis berhasil dibuat!");
+      setSuccess(isEditing ? "Kuis berhasil diperbarui!" : "Kuis berhasil dibuat!");
       setShowQuizForm(false);
+      setEditingQuizId(null);
       setQuizForm({ title: "", description: "", passingScore: 70 });
       await fetchQuizzes();
       setTimeout(() => setSuccess(""), 3000);
@@ -145,7 +153,38 @@ export default function PengajarQuizPage() {
     }
   };
 
-  const handleAddQuestion = async (quizId: string) => {
+  const resetQForm = () => {
+    setAddingQTo(null);
+    setEditingQuestion(null);
+    setQForm({
+      text: "",
+      explanation: "",
+      weight: 1,
+      options: [
+        { text: "", isCorrect: false },
+        { text: "", isCorrect: false },
+        { text: "", isCorrect: false },
+        { text: "", isCorrect: false },
+      ],
+    });
+  };
+
+  const handleStartEditQuestion = (quizId: string, q: Question) => {
+    setEditingQuestion({ quizId, questionId: q.id });
+    setAddingQTo(quizId);
+    const paddedOptions = [0, 1, 2, 3].map((i) => ({
+      text: q.options[i]?.text || "",
+      isCorrect: Boolean(q.options[i]?.isCorrect),
+    }));
+    setQForm({
+      text: q.text,
+      explanation: q.explanation || "",
+      weight: q.weight || 1,
+      options: paddedOptions,
+    });
+  };
+
+  const handleSaveQuestion = async (quizId: string) => {
     setSavingQ(true);
     setError("");
     const correctCount = qForm.options.filter((o) => o.isCorrect).length;
@@ -162,8 +201,14 @@ export default function PengajarQuizPage() {
     }
 
     try {
-      const res = await fetch(`/api/quizzes/${quizId}/questions`, {
-        method: "POST",
+      const isEditing = Boolean(editingQuestion);
+      const url = isEditing
+        ? `/api/questions/${editingQuestion!.questionId}`
+        : `/api/quizzes/${quizId}/questions`;
+      const method = isEditing ? "PUT" : "POST";
+
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           text: qForm.text,
@@ -174,28 +219,39 @@ export default function PengajarQuizPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Gagal menambah pertanyaan");
+        setError(data.error || "Gagal menyimpan pertanyaan");
         return;
       }
-      setSuccess("Pertanyaan berhasil ditambahkan!");
-      setAddingQTo(null);
-      setQForm({
-        text: "",
-        explanation: "",
-        weight: 1,
-        options: [
-          { text: "", isCorrect: false },
-          { text: "", isCorrect: false },
-          { text: "", isCorrect: false },
-          { text: "", isCorrect: false },
-        ],
-      });
+      setSuccess(
+        isEditing ? "Pertanyaan berhasil diperbarui!" : "Pertanyaan berhasil ditambahkan!"
+      );
+      resetQForm();
       await fetchQuizDetail(quizId);
+      await fetchQuizzes();
       setTimeout(() => setSuccess(""), 3000);
     } catch {
       setError("Terjadi kesalahan");
     } finally {
       setSavingQ(false);
+    }
+  };
+
+  const handleDeleteQuestion = async (quizId: string, questionId: string) => {
+    if (!confirm("Yakin ingin menghapus soal ini?")) return;
+    setError("");
+    try {
+      const res = await fetch(`/api/questions/${questionId}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json();
+        setError(data.error || "Gagal menghapus soal");
+        return;
+      }
+      setSuccess("Soal berhasil dihapus!");
+      await fetchQuizDetail(quizId);
+      await fetchQuizzes();
+      setTimeout(() => setSuccess(""), 3000);
+    } catch {
+      setError("Gagal menghapus soal");
     }
   };
 
@@ -285,7 +341,11 @@ export default function PengajarQuizPage() {
             {/* Create Quiz Button */}
             <div className="flex justify-end">
               <button
-                onClick={() => setShowQuizForm(!showQuizForm)}
+                onClick={() => {
+                  setEditingQuizId(null);
+                  setQuizForm({ title: "", description: "", passingScore: 70 });
+                  setShowQuizForm(!showQuizForm);
+                }}
                 className="px-4 py-2.5 bg-brand-500 text-white font-bold rounded-xl text-sm hover:bg-brand-600 transition-colors flex items-center gap-2"
               >
                 <Plus className="w-4 h-4" />
@@ -296,8 +356,10 @@ export default function PengajarQuizPage() {
             {/* Quiz Form */}
             {showQuizForm && (
               <div className="bg-white rounded-2xl border border-brand-200 p-6 shadow-sm">
-                <h3 className="font-bold text-slate-900 mb-4">Buat Kuis Baru</h3>
-                <form onSubmit={handleCreateQuiz} className="space-y-4">
+                <h3 className="font-bold text-slate-900 mb-4">
+                  {editingQuizId ? "Edit Kuis" : "Buat Kuis Baru"}
+                </h3>
+                <form onSubmit={handleCreateOrUpdateQuiz} className="space-y-4">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Judul Kuis *
@@ -348,7 +410,10 @@ export default function PengajarQuizPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setShowQuizForm(false)}
+                      onClick={() => {
+                        setShowQuizForm(false);
+                        setEditingQuizId(null);
+                      }}
                       className="px-5 py-2 border border-slate-200 text-slate-600 font-bold rounded-xl text-sm hover:bg-slate-50 transition-colors"
                     >
                       Batal
@@ -397,6 +462,21 @@ export default function PengajarQuizPage() {
                           {expandedQuiz === quiz.id ? "Tutup" : "Kelola Soal"}
                         </button>
                         <button
+                          onClick={() => {
+                            setEditingQuizId(quiz.id);
+                            setQuizForm({
+                              title: quiz.title,
+                              description: quiz.description || "",
+                              passingScore: quiz.passingScore,
+                            });
+                            setShowQuizForm(true);
+                          }}
+                          className="p-1.5 text-amber-500 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-colors"
+                          title="Edit kuis"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
                           onClick={() => handleDeleteQuiz(quiz.id)}
                           className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                           title="Hapus kuis"
@@ -413,9 +493,29 @@ export default function PengajarQuizPage() {
                           <div className="space-y-3">
                             {quiz.questions.map((q, idx) => (
                               <div key={q.id} className="bg-white rounded-xl border border-slate-200 p-4">
-                                <p className="font-semibold text-slate-900 text-sm mb-2">
-                                  {idx + 1}. {q.text}
-                                </p>
+                                <div className="flex items-start justify-between gap-2 mb-2">
+                                  <p className="font-semibold text-slate-900 text-sm">
+                                    {idx + 1}. {q.text}
+                                  </p>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleStartEditQuestion(quiz.id, q)}
+                                      className="p-1 text-amber-500 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-colors"
+                                      title="Edit soal"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteQuestion(quiz.id, q.id)}
+                                      className="p-1 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                      title="Hapus soal"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
                                 <div className="space-y-1.5">
                                   {q.options.map((opt, oi) => (
                                     <div
@@ -450,10 +550,12 @@ export default function PengajarQuizPage() {
                           </p>
                         )}
 
-                        {/* Add Question Form */}
+                        {/* Add/Edit Question Form */}
                         {addingQTo === quiz.id ? (
                           <div className="bg-white rounded-xl border border-brand-200 p-4 space-y-4">
-                            <h4 className="font-bold text-slate-900 text-sm">Tambah Soal Baru</h4>
+                            <h4 className="font-bold text-slate-900 text-sm">
+                              {editingQuestion ? "Edit Soal" : "Tambah Soal Baru"}
+                            </h4>
                             <div>
                               <label className="block text-xs font-semibold text-slate-700 mb-1">
                                 Teks Pertanyaan *
@@ -523,14 +625,18 @@ export default function PengajarQuizPage() {
                             </div>
                             <div className="flex gap-2">
                               <button
-                                onClick={() => handleAddQuestion(quiz.id)}
+                                onClick={() => handleSaveQuestion(quiz.id)}
                                 disabled={savingQ}
                                 className="px-4 py-1.5 bg-brand-500 text-white font-bold rounded-lg text-xs hover:bg-brand-600 transition-colors disabled:opacity-70"
                               >
-                                {savingQ ? "Menyimpan..." : "Simpan Soal"}
+                                {savingQ
+                                  ? "Menyimpan..."
+                                  : editingQuestion
+                                  ? "Simpan Perubahan"
+                                  : "Simpan Soal"}
                               </button>
                               <button
-                                onClick={() => setAddingQTo(null)}
+                                onClick={resetQForm}
                                 className="px-4 py-1.5 border border-slate-200 text-slate-600 font-bold rounded-lg text-xs hover:bg-slate-50 transition-colors"
                               >
                                 Batal
@@ -539,7 +645,10 @@ export default function PengajarQuizPage() {
                           </div>
                         ) : (
                           <button
-                            onClick={() => setAddingQTo(quiz.id)}
+                            onClick={() => {
+                              resetQForm();
+                              setAddingQTo(quiz.id);
+                            }}
                             className="w-full py-2.5 border-2 border-dashed border-slate-300 rounded-xl text-sm font-semibold text-slate-500 hover:border-brand-300 hover:text-brand-500 transition-colors flex items-center justify-center gap-2"
                           >
                             <Plus className="w-4 h-4" />

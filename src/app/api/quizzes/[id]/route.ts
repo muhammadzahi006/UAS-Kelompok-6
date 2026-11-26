@@ -44,6 +44,42 @@ export async function GET(
   }
 }
 
+export async function PUT(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || (user.role !== "PENGAJAR" && user.role !== "ADMIN")) {
+      return NextResponse.json({ error: "Akses ditolak" }, { status: 403 });
+    }
+
+    const quiz = await prisma.quiz.findUnique({ where: { id: params.id }, include: { course: true } });
+    if (!quiz || (user.role !== "ADMIN" && quiz.course.instructorId !== user.id)) {
+      return NextResponse.json({ error: "Kuis tidak ditemukan atau bukan milik Anda" }, { status: 404 });
+    }
+
+    const { title, description, passingScore } = await req.json();
+    if (!title || !String(title).trim()) {
+      return NextResponse.json({ error: "Judul kuis wajib diisi" }, { status: 400 });
+    }
+
+    const updated = await prisma.quiz.update({
+      where: { id: params.id },
+      data: {
+        title: String(title).trim(),
+        description: description !== undefined ? (description || null) : quiz.description,
+        passingScore: passingScore !== undefined ? Number(passingScore) : quiz.passingScore,
+      },
+    });
+
+    return NextResponse.json(updated);
+  } catch (error) {
+    console.error("PUT /api/quizzes/[id] error:", error);
+    return NextResponse.json({ error: "Terjadi kesalahan server" }, { status: 500 });
+  }
+}
+
 export async function DELETE(
   req: NextRequest,
   { params }: { params: { id: string } }
