@@ -1,6 +1,7 @@
 import Link from "next/link";
 import prisma from "@/lib/prisma";
 import CourseCard from "@/components/courses/CourseCard";
+import { formatRupiah } from "@/lib/utils";
 import {
   Sparkles,
   Users,
@@ -12,6 +13,8 @@ import {
   CheckCircle2,
   FileText,
   Calculator,
+  Lock,
+  FileQuestion,
 } from "lucide-react";
 
 async function getFeaturedCourses() {
@@ -42,10 +45,37 @@ async function getFeaturedCourses() {
   }
 }
 
+async function getPaidQuizzes() {
+  try {
+    return await prisma.quiz.findMany({
+      where: {
+        price: { gt: 0 },
+        course: { isPublished: true },
+      },
+      take: 6,
+      include: {
+        course: {
+          select: { id: true, title: true, slug: true },
+        },
+        _count: {
+          select: { questions: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+  } catch (error) {
+    console.warn("Failed to load paid quizzes:", error);
+    return [];
+  }
+}
+
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const courses = await getFeaturedCourses();
+  const [courses, paidQuizzes] = await Promise.all([
+    getFeaturedCourses(),
+    getPaidQuizzes(),
+  ]);
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -204,6 +234,86 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Paid Quizzes Showcase Section */}
+      {paidQuizzes.length > 0 && (
+        <section className="py-16 bg-gradient-to-b from-amber-50/40 to-white border-t border-slate-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-amber-700 font-bold text-xs uppercase tracking-wider mb-1">
+                  <Lock className="w-3.5 h-3.5" />
+                  Kuis Premium &amp; Sertifikasi
+                </span>
+                <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">
+                  Kuis Evaluasi Berbayar
+                </h2>
+                <p className="text-slate-500 text-sm mt-1">
+                  Uji kemampuan Anda dengan kuis evaluasi berbayar dan raih sertifikat kelulusan resmi.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {paidQuizzes.map((quiz) => (
+                <div
+                  key={quiz.id}
+                  className="bg-white rounded-3xl border border-amber-200/80 p-6 shadow-sm hover:shadow-xl transition-all duration-200 flex flex-col justify-between space-y-5"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
+                        <FileQuestion className="w-3.5 h-3.5" />
+                        Kuis Berbayar
+                      </span>
+                      <span className="text-base font-black text-brand-600">
+                        {formatRupiah(quiz.price)}
+                      </span>
+                    </div>
+
+                    <div>
+                      <h3 className="text-lg font-bold text-slate-900 leading-snug">
+                        {quiz.title}
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Kursus: <span className="font-semibold text-slate-700">{quiz.course.title}</span>
+                      </p>
+                    </div>
+
+                    {quiz.description && (
+                      <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                        {quiz.description}
+                      </p>
+                    )}
+
+                    <div className="flex items-center gap-4 text-xs text-slate-500 pt-1">
+                      <span>{quiz._count.questions} Soal</span>
+                      <span>•</span>
+                      <span>Lulus Min. {quiz.passingScore}%</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 flex flex-col gap-2">
+                    <Link
+                      href={`/murid/courses/${quiz.courseId}/quiz/${quiz.id}`}
+                      className="w-full py-2.5 px-4 bg-brand-500 hover:bg-brand-600 text-white font-bold rounded-xl text-xs text-center transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                    >
+                      <span>Beli &amp; Ikuti Kuis</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                    <Link
+                      href={`/courses/${quiz.course.slug}`}
+                      className="w-full py-2 px-4 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold rounded-xl text-xs text-center transition-colors"
+                    >
+                      Lihat Detail Kursus
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 3 Roles Educational Ecosystem Section */}
       <section className="py-20 bg-white border-t border-slate-200">
