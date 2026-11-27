@@ -43,7 +43,7 @@ export async function POST(
           include: { options: true },
         },
         course: {
-          select: { id: true, title: true },
+          select: { id: true, title: true, instructorId: true },
         },
       },
     });
@@ -52,11 +52,26 @@ export async function POST(
       return NextResponse.json({ error: "Kuis tidak ditemukan" }, { status: 404 });
     }
 
+    const isInstructorOrAdmin =
+      user.role === "ADMIN" || (user.role === "PENGAJAR" && quiz.course.instructorId === user.id);
+
     const enrollment = await prisma.enrollment.findUnique({
       where: { userId_courseId: { userId: user.id, courseId: quiz.courseId } },
     });
-    if (!enrollment) {
+    if (!enrollment && !isInstructorOrAdmin) {
       return NextResponse.json({ error: "Anda belum terdaftar di kursus ini" }, { status: 403 });
+    }
+
+    if (quiz.price > 0 && !isInstructorOrAdmin) {
+      const purchase = await prisma.quizPurchase.findUnique({
+        where: { userId_quizId: { userId: user.id, quizId: quiz.id } },
+      });
+      if (!purchase || purchase.status !== "PAID") {
+        return NextResponse.json(
+          { error: "Kuis ini berbayar. Selesaikan pembayaran terlebih dahulu." },
+          { status: 402 }
+        );
+      }
     }
 
     const expectedIds = new Set(quiz.questions.map((question) => question.id));
@@ -167,11 +182,10 @@ export async function POST(
           title: isPassed
             ? "🎉 Selamat! Anda Lulus Kuis & Meraih Sertifikat!"
             : "📝 Hasil Kuis Tersedia",
-          body: `Nilai Anda: ${Math.round(score)}% pada kuis "${quiz.title}". ${
-            isPassed
+          body: `Nilai Anda: ${Math.round(score)}% pada kuis "${quiz.title}". ${isPassed
               ? "Lulus dengan predikat memuaskan! Sertifikat telah diterbitkan."
               : "Nilai minimum kelulusan adalah 75%. Pelajari kembali materi dan coba lagi!"
-          }`,
+            }`,
           url: isPassed && certificate ? `/certificate/${certificate.certificateCode}` : `/murid/dashboard`,
           targetUserId: user.id,
           status: "PENDING",

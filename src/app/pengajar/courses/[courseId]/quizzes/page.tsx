@@ -34,6 +34,7 @@ interface Quiz {
   title: string;
   description?: string;
   passingScore: number;
+  price: number;
   _count?: { questions: number; attempts: number };
   questions?: Question[];
 }
@@ -68,7 +69,7 @@ export default function PengajarQuizPage() {
   // Form state
   const [showQuizForm, setShowQuizForm] = useState(false);
   const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
-  const [quizForm, setQuizForm] = useState({ title: "", description: "", passingScore: 70 });
+  const [quizForm, setQuizForm] = useState({ title: "", description: "", passingScore: 70, price: 0 });
   const [savingQuiz, setSavingQuiz] = useState(false);
 
   const [addingQTo, setAddingQTo] = useState<string | null>(null);
@@ -143,7 +144,7 @@ export default function PengajarQuizPage() {
       setSuccess(isEditing ? "Kuis berhasil diperbarui!" : "Kuis berhasil dibuat!");
       setShowQuizForm(false);
       setEditingQuizId(null);
-      setQuizForm({ title: "", description: "", passingScore: 70 });
+      setQuizForm({ title: "", description: "", passingScore: 70, price: 0 });
       await fetchQuizzes();
       setTimeout(() => setSuccess(""), 3000);
     } catch {
@@ -297,22 +298,20 @@ export default function PengajarQuizPage() {
           <div className="flex gap-2">
             <button
               onClick={() => setActiveTab("kelola")}
-              className={`px-4 py-2 rounded-xl text-sm font-bold transition-colors ${
-                activeTab === "kelola"
+              className={`px-4 py-2 rounded-xl text-sm font-bold transition-colors ${activeTab === "kelola"
                   ? "bg-brand-500 text-white"
                   : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-              }`}
+                }`}
             >
               <BookOpen className="w-4 h-4 inline mr-1.5" />
               Kelola Kuis
             </button>
             <button
               onClick={() => setActiveTab("hasil")}
-              className={`px-4 py-2 rounded-xl text-sm font-bold transition-colors ${
-                activeTab === "hasil"
+              className={`px-4 py-2 rounded-xl text-sm font-bold transition-colors ${activeTab === "hasil"
                   ? "bg-brand-500 text-white"
                   : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-              }`}
+                }`}
             >
               <Users className="w-4 h-4 inline mr-1.5" />
               Hasil Peserta
@@ -343,7 +342,7 @@ export default function PengajarQuizPage() {
               <button
                 onClick={() => {
                   setEditingQuizId(null);
-                  setQuizForm({ title: "", description: "", passingScore: 70 });
+                  setQuizForm({ title: "", description: "", passingScore: 70, price: 0 });
                   setShowQuizForm(!showQuizForm);
                 }}
                 className="px-4 py-2.5 bg-brand-500 text-white font-bold rounded-xl text-sm hover:bg-brand-600 transition-colors flex items-center gap-2"
@@ -385,20 +384,37 @@ export default function PengajarQuizPage() {
                       className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-300 resize-none"
                     />
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Nilai Minimum Lulus (%)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={quizForm.passingScore}
-                      onChange={(e) =>
-                        setQuizForm((p) => ({ ...p, passingScore: Number(e.target.value) }))
-                      }
-                      className="w-32 px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-300"
-                    />
+                  <div className="flex flex-wrap gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Nilai Minimum Lulus (%)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={quizForm.passingScore}
+                        onChange={(e) =>
+                          setQuizForm((p) => ({ ...p, passingScore: Number(e.target.value) }))
+                        }
+                        className="w-32 px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-300"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Harga Kuis (Rp) — 0 = Gratis
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={1000}
+                        value={quizForm.price}
+                        onChange={(e) =>
+                          setQuizForm((p) => ({ ...p, price: Math.max(0, Number(e.target.value)) }))
+                        }
+                        className="w-44 px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-300"
+                      />
+                    </div>
                   </div>
                   <div className="flex gap-3 pt-2">
                     <button
@@ -436,7 +452,17 @@ export default function PengajarQuizPage() {
                   <div key={quiz.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                     <div className="p-5 flex items-center justify-between">
                       <div>
-                        <h3 className="font-bold text-slate-900">{quiz.title}</h3>
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-bold text-slate-900">{quiz.title}</h3>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${quiz.price > 0
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-emerald-100 text-emerald-700"
+                              }`}
+                          >
+                            {quiz.price > 0 ? `Rp ${quiz.price.toLocaleString("id-ID")}` : "Gratis"}
+                          </span>
+                        </div>
                         <p className="text-xs text-slate-500 mt-0.5">
                           {quiz._count?.questions || 0} soal · Minimum lulus:{" "}
                           {quiz.passingScore}% · {quiz._count?.attempts || 0} percobaan
@@ -468,6 +494,7 @@ export default function PengajarQuizPage() {
                               title: quiz.title,
                               description: quiz.description || "",
                               passingScore: quiz.passingScore,
+                              price: quiz.price ?? 0,
                             });
                             setShowQuizForm(true);
                           }}
@@ -520,11 +547,10 @@ export default function PengajarQuizPage() {
                                   {q.options.map((opt, oi) => (
                                     <div
                                       key={opt.id}
-                                      className={`flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg ${
-                                        opt.isCorrect
+                                      className={`flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg ${opt.isCorrect
                                           ? "bg-emerald-50 text-emerald-700 font-semibold"
                                           : "text-slate-600"
-                                      }`}
+                                        }`}
                                     >
                                       <span className="font-bold">
                                         {String.fromCharCode(65 + oi)}.
@@ -632,8 +658,8 @@ export default function PengajarQuizPage() {
                                 {savingQ
                                   ? "Menyimpan..."
                                   : editingQuestion
-                                  ? "Simpan Perubahan"
-                                  : "Simpan Soal"}
+                                    ? "Simpan Perubahan"
+                                    : "Simpan Soal"}
                               </button>
                               <button
                                 onClick={resetQForm}
@@ -737,11 +763,10 @@ export default function PengajarQuizPage() {
                               </td>
                               <td className="px-4 py-3 text-center">
                                 <span
-                                  className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                                    attempt.isPassed
+                                  className={`px-2.5 py-1 rounded-full text-xs font-bold ${attempt.isPassed
                                       ? "bg-emerald-100 text-emerald-700"
                                       : "bg-red-100 text-red-600"
-                                  }`}
+                                    }`}
                                 >
                                   {attempt.isPassed ? "✓ Lulus" : "✗ Belum Lulus"}
                                 </span>

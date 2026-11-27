@@ -37,6 +37,7 @@ model User {
   lessonProgress    LessonProgress[]
   certificates      Certificate[]
   quizAttempts      QuizAttempt[]
+  quizPurchases     QuizPurchase[]
   pushSubscriptions PushSubscription[]
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
@@ -105,17 +106,43 @@ model Lesson {
   updatedAt   DateTime         @updatedAt
 }
 
+enum PaymentStatus {
+  PENDING
+  PAID
+  REJECTED
+}
+
 model Quiz {
-  id           String        @id @default(cuid())
+  id           String         @id @default(cuid())
   title        String
-  description  String?       @db.Text
-  passingScore Int           @default(70)
+  description  String?        @db.Text
+  passingScore Int            @default(70)
+  price        Float          @default(0)
   courseId     String
-  course       Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course       Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
   questions    Question[]
   attempts     QuizAttempt[]
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  purchases    QuizPurchase[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model QuizPurchase {
+  id            String        @id @default(cuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quizId        String
+  quiz          Quiz          @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  amount        Float
+  status        PaymentStatus @default(PENDING)
+  paymentMethod String        @default("MANUAL_TRANSFER")
+  paymentNote   String?       @db.Text
+  proofUrl      String?
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@unique([userId, quizId])
 }
 
 model Question {

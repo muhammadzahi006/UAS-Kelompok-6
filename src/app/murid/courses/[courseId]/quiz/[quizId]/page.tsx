@@ -11,7 +11,10 @@ import {
   RefreshCw,
   Clock,
   Award,
+  Lock,
+  CreditCard,
 } from "lucide-react";
+import { formatRupiah } from "@/lib/utils";
 
 interface Option {
   id: string;
@@ -46,12 +49,34 @@ interface QuizResult {
   certificateCode?: string | null;
 }
 
+interface PaymentGateData {
+  quiz: {
+    id: string;
+    title: string;
+    description?: string;
+    passingScore: number;
+    price: number;
+    course: { title: string; slug: string };
+  };
+  purchase?: {
+    id: string;
+    status: "PENDING" | "PAID" | "REJECTED";
+    paymentMethod: string;
+    paymentNote?: string | null;
+    createdAt: string;
+  } | null;
+}
+
 export default function QuizPage({
   params,
 }: {
   params: { courseId: string; quizId: string };
 }) {
   const [quiz, setQuiz] = useState<Quiz | null>(null);
+  const [paymentGate, setPaymentGate] = useState<PaymentGateData | null>(null);
+  const [paymentNote, setPaymentNote] = useState("");
+  const [paying, setPaying] = useState(false);
+  const [paymentMessage, setPaymentMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -59,19 +84,64 @@ export default function QuizPage({
   const [error, setError] = useState("");
   const [currentQ, setCurrentQ] = useState(0);
 
+  const loadQuiz = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const r = await fetch(`/api/quizzes/${params.quizId}`);
+      const data = await r.json();
+      if (r.status === 402 && data.paymentRequired) {
+        setPaymentGate({ quiz: data.quiz, purchase: data.purchase });
+        setQuiz(null);
+      } else if (data.error) {
+        setError(data.error);
+      } else {
+        setPaymentGate(null);
+        setQuiz(data);
+      }
+    } catch {
+      setError("Gagal memuat kuis");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    fetch(`/api/quizzes/${params.quizId}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.error) {
-          setError(data.error);
-        } else {
-          setQuiz(data);
-        }
-      })
-      .catch(() => setError("Gagal memuat kuis"))
-      .finally(() => setLoading(false));
+    loadQuiz();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.quizId]);
+
+  const handlePurchase = async (simulateInstantPay: boolean) => {
+    setPaying(true);
+    setError("");
+    setPaymentMessage("");
+    try {
+      const res = await fetch(`/api/quizzes/${params.quizId}/purchase`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          paymentMethod: simulateInstantPay ? "SIMULASI_INSTAN" : "MANUAL_TRANSFER",
+          paymentNote: paymentNote.trim() || undefined,
+          simulateInstantPay,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Gagal memproses pembayaran");
+        return;
+      }
+      if (simulateInstantPay || data.purchase?.status === "PAID") {
+        await loadQuiz();
+      } else {
+        setPaymentMessage(data.message || "Konfirmasi pembayaran dikirim. Menunggu verifikasi admin.");
+        setPaymentGate((prev) => (prev ? { ...prev, purchase: data.purchase } : prev));
+      }
+    } catch {
+      setError("Terjadi kesalahan saat memproses pembayaran");
+    } finally {
+      setPaying(false);
+    }
+  };
 
   const handleAnswer = (questionId: string, optionId: string) => {
     setAnswers((prev) => ({ ...prev, [questionId]: optionId }));
@@ -126,6 +196,116 @@ export default function QuizPage({
     );
   }
 
+  if (paymentGate) {
+    const isPending = paymentGate.purchase?.status === "PENDING";
+    const isRejected = paymentGate.purchase?.status === "REJECTED";
+
+    return (
+      <div className="min-h-screen bg-slate-50 py-12 px-4 flex items-center justify-center">
+        <div className="max-w-lg w-full bg-white rounded-3xl border border-slate-200 shadow-sm p-8 space-y-6">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+              <Lock className="w-6 h-6" />
+            </div>
+            <div>
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold uppercase mb-1">
+                Kuis Berbayar
+              </span>
+              <h1 className="text-xl font-black text-slate-900">{paymentGate.quiz.title}</h1>
+              <p className="text-xs text-slate-500 mt-0.5">{paymentGate.quiz.course.title}</p>
+            </div>
+          </div>
+
+          {paymentGate.quiz.description && (
+            <p className="text-sm text-slate-600 bg-slate-50 rounded-2xl p-4 border border-slate-100">
+              {paymentGate.quiz.description}
+            </p>
+          )}
+
+          <div className="flex items-center justify-between bg-brand-50 border border-brand-200 rounded-2xl p-4">
+            <span className="text-sm font-semibold text-slate-700">Biaya Akses Kuis</span>
+            <span className="text-2xl font-black text-brand-600">
+              {formatRupiah(paymentGate.quiz.price)}
+            </span>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2 text-xs text-slate-600">
+            <p className="font-bold text-slate-800 flex items-center gap-1.5">
+              <CreditCard className="w-4 h-4 text-brand-500" />
+              Instruksi Transfer Manual (Simulasi)
+            </p>
+            <p>Bank BCA: <span className="font-mono font-bold text-slate-900">1234-5678-90</span> a.n. CourseraID</p>
+            <p>Setelah transfer, masukkan catatan/nomor referensi lalu kirim konfirmasi, atau gunakan tombol simulasi instan untuk demo.</p>
+          </div>
+
+          {isPending && (
+            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-800 font-medium">
+              Status: <strong>Menunggu Verifikasi Admin</strong>. Anda juga dapat menekan tombol simulasi instan di bawah jika ingin langsung membuka kuis untuk demo.
+            </div>
+          )}
+
+          {isRejected && (
+            <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-xs text-red-700 font-medium">
+              Pembayaran sebelumnya ditolak. Silakan kirim ulang konfirmasi pembayaran.
+            </div>
+          )}
+
+          {paymentMessage && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-xs text-emerald-700 font-medium">
+              {paymentMessage}
+            </div>
+          )}
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-xs text-red-700 font-medium">
+              {error}
+            </div>
+          )}
+
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Catatan / Referensi Transfer (opsional)
+              </label>
+              <input
+                type="text"
+                value={paymentNote}
+                onChange={(e) => setPaymentNote(e.target.value)}
+                placeholder="Contoh: Transfer BCA a.n. Budi - Ref #8821"
+                className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-300"
+              />
+            </div>
+
+            <button
+              type="button"
+              disabled={paying}
+              onClick={() => handlePurchase(false)}
+              className="w-full py-3 bg-brand-500 hover:bg-brand-600 text-white font-bold rounded-xl text-sm transition-colors disabled:opacity-60"
+            >
+              {paying ? "Memproses..." : "Kirim Konfirmasi Pembayaran (Manual)"}
+            </button>
+
+            <button
+              type="button"
+              disabled={paying}
+              onClick={() => handlePurchase(true)}
+              className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm transition-colors disabled:opacity-60"
+            >
+              {paying ? "Memproses..." : "Simulasi Bayar Instan (Mode Demo)"}
+            </button>
+
+            <Link
+              href={`/murid/courses/${params.courseId}/learn`}
+              className="block text-center text-xs font-semibold text-slate-500 hover:text-slate-800 pt-1"
+            >
+              ← Kembali ke Materi Kursus
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (error && !quiz) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
@@ -151,11 +331,10 @@ export default function QuizPage({
       <div className="min-h-screen bg-slate-50 py-12 px-4">
         <div className="max-w-2xl mx-auto">
           <div
-            className={`rounded-3xl p-8 sm:p-10 text-center shadow-xl border ${
-              result.isPassed
+            className={`rounded-3xl p-8 sm:p-10 text-center shadow-xl border ${result.isPassed
                 ? "bg-emerald-50/90 border-emerald-300"
                 : "bg-red-50/90 border-red-300"
-            }`}
+              }`}
           >
             <div className="flex justify-center mb-4">
               {result.isPassed ? (
@@ -293,18 +472,16 @@ export default function QuizPage({
                   <button
                     key={option.id}
                     onClick={() => handleAnswer(question.id, option.id)}
-                    className={`w-full text-left p-4 rounded-xl border-2 transition-all duration-150 flex items-center gap-3 hover:scale-[1.01] active:scale-95 ${
-                      isSelected
+                    className={`w-full text-left p-4 rounded-xl border-2 transition-all duration-150 flex items-center gap-3 hover:scale-[1.01] active:scale-95 ${isSelected
                         ? "border-brand-500 bg-brand-50/80 text-brand-800 shadow-sm"
                         : "border-slate-200 bg-white hover:border-brand-200 hover:bg-slate-50 text-slate-700"
-                    }`}
+                      }`}
                   >
                     <span
-                      className={`flex-shrink-0 w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-bold transition-all ${
-                        isSelected
+                      className={`flex-shrink-0 w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-bold transition-all ${isSelected
                           ? "border-brand-500 bg-brand-500 text-white shadow-sm"
                           : "border-slate-300 text-slate-500"
-                      }`}
+                        }`}
                     >
                       {String.fromCharCode(65 + idx)}
                     </span>
@@ -376,13 +553,12 @@ export default function QuizPage({
               <button
                 key={q.id}
                 onClick={() => setCurrentQ(idx)}
-                className={`h-9 rounded-lg text-xs font-bold transition-all duration-150 hover:scale-105 active:scale-95 ${
-                  idx === currentQ
+                className={`h-9 rounded-lg text-xs font-bold transition-all duration-150 hover:scale-105 active:scale-95 ${idx === currentQ
                     ? "bg-brand-500 text-white shadow-md ring-2 ring-brand-300"
                     : answers[q.id]
-                    ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
+                      ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
               >
                 {idx + 1}
               </button>

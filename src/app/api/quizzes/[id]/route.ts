@@ -30,6 +30,30 @@ export async function GET(
       if (!enrollment) {
         return NextResponse.json({ error: "Daftar kursus untuk mengakses kuis" }, { status: 403 });
       }
+
+      if (quiz.price > 0) {
+        const purchase = await prisma.quizPurchase.findUnique({
+          where: { userId_quizId: { userId: user.id, quizId: quiz.id } },
+        });
+        if (!purchase || purchase.status !== "PAID") {
+          return NextResponse.json(
+            {
+              error: "Kuis ini berbayar. Silakan selesaikan pembayaran untuk mengakses soal.",
+              paymentRequired: true,
+              quiz: {
+                id: quiz.id,
+                title: quiz.title,
+                description: quiz.description,
+                passingScore: quiz.passingScore,
+                price: quiz.price,
+                course: quiz.course,
+              },
+              purchase,
+            },
+            { status: 402 }
+          );
+        }
+      }
     }
     return NextResponse.json({
       ...quiz,
@@ -59,9 +83,14 @@ export async function PUT(
       return NextResponse.json({ error: "Kuis tidak ditemukan atau bukan milik Anda" }, { status: 404 });
     }
 
-    const { title, description, passingScore } = await req.json();
+    const { title, description, passingScore, price } = await req.json();
     if (!title || !String(title).trim()) {
       return NextResponse.json({ error: "Judul kuis wajib diisi" }, { status: 400 });
+    }
+
+    const parsedPrice = price !== undefined ? Number(price) : quiz.price;
+    if (Number.isNaN(parsedPrice) || parsedPrice < 0) {
+      return NextResponse.json({ error: "Harga kuis tidak valid" }, { status: 400 });
     }
 
     const updated = await prisma.quiz.update({
@@ -70,6 +99,7 @@ export async function PUT(
         title: String(title).trim(),
         description: description !== undefined ? (description || null) : quiz.description,
         passingScore: passingScore !== undefined ? Number(passingScore) : quiz.passingScore,
+        price: parsedPrice,
       },
     });
 

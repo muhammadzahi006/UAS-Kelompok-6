@@ -7,6 +7,7 @@ const CreateQuizSchema = z.object({
   title: z.string().min(3, "Judul minimal 3 karakter").max(200),
   description: z.string().optional(),
   passingScore: z.number().min(0).max(100).default(70),
+  price: z.coerce.number().min(0, "Harga tidak boleh negatif").default(0),
   courseId: z.string().min(1, "courseId wajib diisi"),
 });
 
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { title, description, passingScore, courseId } = parsed.data;
+    const { title, description, passingScore, price, courseId } = parsed.data;
 
     // Pastikan course milik instructor ini
     const course = await prisma.course.findFirst({
@@ -45,6 +46,7 @@ export async function POST(req: NextRequest) {
         title,
         description,
         passingScore: passingScore ?? 70,
+        price: price ?? 0,
         courseId,
       },
     });

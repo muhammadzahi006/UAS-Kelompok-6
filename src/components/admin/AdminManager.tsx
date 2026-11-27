@@ -12,6 +12,9 @@ import {
   Trash2,
   PlusCircle,
   Search,
+  CreditCard,
+  CheckCircle,
+  XCircle,
 } from "lucide-react";
 import { formatRupiah } from "@/lib/utils";
 
@@ -28,6 +31,7 @@ interface AdminManagerProps {
   users: any[];
   courses: any[];
   categories: any[];
+  quizPurchases?: any[];
 }
 
 export default function AdminManager({
@@ -35,13 +39,15 @@ export default function AdminManager({
   users: initialUsers,
   courses: initialCourses,
   categories: initialCategories,
+  quizPurchases: initialPurchases = [],
 }: AdminManagerProps) {
   const router = useRouter();
 
-  const [activeTab, setActiveTab] = useState<"users" | "courses" | "categories">("users");
+  const [activeTab, setActiveTab] = useState<"users" | "courses" | "categories" | "purchases">("users");
   const [usersList, setUsersList] = useState(initialUsers);
   const [coursesList, setCoursesList] = useState(initialCourses);
   const [categoriesList, setCategoriesList] = useState(initialCategories);
+  const [purchasesList, setPurchasesList] = useState(initialPurchases);
 
   // User search & filter
   const [userSearch, setUserSearch] = useState("");
@@ -172,6 +178,29 @@ export default function AdminManager({
     }
   };
 
+  const handleUpdatePurchaseStatus = async (purchaseId: string, status: "PAID" | "REJECTED") => {
+    try {
+      const res = await fetch("/api/admin/quiz-purchases", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ purchaseId, status }),
+      });
+
+      if (res.ok) {
+        const updated = await res.json();
+        setPurchasesList((prev) =>
+          prev.map((p) => (p.id === purchaseId ? updated : p))
+        );
+        router.refresh();
+      } else {
+        const err = await res.json();
+        alert(err.error || "Gagal memperbarui status pembayaran.");
+      }
+    } catch {
+      alert("Gagal memperbarui status pembayaran.");
+    }
+  };
+
   const filteredUsers = usersList.filter((u) => {
     const matchQuery =
       u.name.toLowerCase().includes(userSearch.toLowerCase()) ||
@@ -273,6 +302,18 @@ export default function AdminManager({
         >
           <FolderTree className="w-4 h-4" />
           <span>Kategori ({categoriesList.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("purchases")}
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs transition-all ${
+            activeTab === "purchases"
+              ? "bg-amber-600 text-white shadow-sm"
+              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          }`}
+        >
+          <CreditCard className="w-4 h-4" />
+          <span>Pembayaran Kuis ({purchasesList.length})</span>
         </button>
       </div>
 
@@ -547,6 +588,97 @@ export default function AdminManager({
               ))}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Tab 4: Pembayaran Kuis Manual */}
+      {activeTab === "purchases" && (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden p-6 space-y-6">
+          <div>
+            <h3 className="font-bold text-base text-slate-900">
+              Verifikasi Pembayaran Kuis Berbayar
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Setujui atau tolak konfirmasi pembayaran manual dari murid.
+            </p>
+          </div>
+
+          {purchasesList.length === 0 ? (
+            <div className="py-12 text-center text-slate-500 text-sm">
+              Belum ada transaksi pembayaran kuis.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-100 text-xs font-semibold text-slate-400 uppercase">
+                    <th className="py-3 px-4">Murid</th>
+                    <th className="py-3 px-4">Kuis &amp; Kursus</th>
+                    <th className="py-3 px-4">Nominal</th>
+                    <th className="py-3 px-4">Catatan</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {purchasesList.map((p) => (
+                    <tr key={p.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-slate-900">{p.user?.name}</div>
+                        <div className="text-xs text-slate-500">{p.user?.email}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-slate-900">{p.quiz?.title}</div>
+                        <div className="text-xs text-slate-500">{p.quiz?.course?.title}</div>
+                      </td>
+                      <td className="py-3 px-4 font-bold text-slate-900">
+                        {formatRupiah(p.amount)}
+                      </td>
+                      <td className="py-3 px-4 text-xs text-slate-600 max-w-xs">
+                        <div>{p.paymentMethod}</div>
+                        {p.paymentNote && <div className="text-slate-500 mt-0.5">{p.paymentNote}</div>}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                            p.status === "PAID"
+                              ? "bg-emerald-100 text-emerald-700"
+                              : p.status === "REJECTED"
+                              ? "bg-red-100 text-red-700"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {p.status}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        {p.status !== "PAID" && (
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              onClick={() => handleUpdatePurchaseStatus(p.id, "PAID")}
+                              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1"
+                            >
+                              <CheckCircle className="w-3.5 h-3.5" />
+                              Setujui
+                            </button>
+                            {p.status !== "REJECTED" && (
+                              <button
+                                onClick={() => handleUpdatePurchaseStatus(p.id, "REJECTED")}
+                                className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold rounded-lg inline-flex items-center gap-1"
+                              >
+                                <XCircle className="w-3.5 h-3.5" />
+                                Tolak
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </div>
