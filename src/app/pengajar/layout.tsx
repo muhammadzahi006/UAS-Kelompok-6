@@ -35,16 +35,31 @@ export default async function PengajarLayout({
       iconColor: "text-emerald-600",
     },
     {
+      label: "Daftar Kursus Saya",
+      href: "/pengajar/dashboard?tab=courses",
+      icon: "courses",
+      iconColor: "text-emerald-600",
+      matchTab: "courses",
+    },
+    {
       label: "Buat Kursus Baru",
       href: "/pengajar/courses/create",
       icon: "create",
       iconColor: "text-emerald-600",
     },
     {
-      label: "Daftar Kursus Saya",
-      href: "/pengajar/dashboard#daftar-kursus",
-      icon: "courses",
-      iconColor: "text-emerald-600",
+      label: "Peserta & Progres",
+      href: "/pengajar/dashboard?tab=students",
+      icon: "students",
+      iconColor: "text-blue-600",
+      matchTab: "students",
+    },
+    {
+      label: "Rekap Nilai Kuis",
+      href: "/pengajar/dashboard?tab=results",
+      icon: "results",
+      iconColor: "text-purple-600",
+      matchTab: "results",
     },
   ];
 

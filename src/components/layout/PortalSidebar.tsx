@@ -17,6 +17,8 @@ import {
   X,
   GraduationCap,
   Shield,
+  Award,
+  BarChart3,
 } from "lucide-react";
 
 export interface SidebarItem {
@@ -30,7 +32,9 @@ export interface SidebarItem {
     | "categories"
     | "purchases"
     | "create"
-    | "catalog";
+    | "catalog"
+    | "students"
+    | "results";
   iconColor?: string;
   matchTab?: string;
 }
@@ -57,6 +61,8 @@ const ICON_MAP = {
   purchases: CreditCard,
   create: PlusCircle,
   catalog: Compass,
+  students: Users,
+  results: BarChart3,
 };
 
 export default function PortalSidebar({
@@ -72,17 +78,21 @@ export default function PortalSidebar({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const isItemActive = (item: SidebarItem) => {
+    const baseHref = item.href.split("?")[0].split("#")[0];
+
     if (item.matchTab) {
-      return pathname === "/admin/dashboard" && currentTab === item.matchTab;
+      return pathname === baseHref && currentTab === item.matchTab;
     }
-    if (item.href === "/admin/dashboard" && !currentTab) {
-      return pathname === "/admin/dashboard";
+
+    if (baseHref === "/admin/dashboard" || baseHref === "/pengajar/dashboard") {
+      return pathname === baseHref && !currentTab;
     }
-    if (item.href === "/pengajar/dashboard") {
-      return pathname === "/pengajar/dashboard";
+
+    if (baseHref === "/") {
+      return pathname === "/";
     }
-    if (item.href === "/") return false;
-    return pathname.startsWith(item.href.split("#")[0]);
+
+    return pathname === baseHref || pathname.startsWith(`${baseHref}/`);
   };
 
   const SidebarContent = () => (

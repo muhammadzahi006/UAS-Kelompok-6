@@ -13,12 +13,19 @@ import {
   Eye,
   ClipboardList,
   Pencil,
+  CheckCircle,
+  XCircle,
+  BarChart3,
 } from "lucide-react";
 import DeleteCourseButton from "@/components/courses/DeleteCourseButton";
 
 export const dynamic = "force-dynamic";
 
-export default async function PengajarDashboardPage() {
+export default async function PengajarDashboardPage({
+  searchParams,
+}: {
+  searchParams?: { tab?: string };
+}) {
   const user = await getCurrentUser();
   if (!user) {
     redirect("/login?callbackUrl=/pengajar/dashboard");
@@ -28,20 +35,47 @@ export default async function PengajarDashboardPage() {
     redirect("/");
   }
 
-  // Fetch courses owned by this instructor
-  const courses = await prisma.course.findMany({
-    where: { instructorId: user.id },
-    include: {
-      category: { select: { name: true } },
-      sections: {
-        include: { lessons: true },
+  const activeTab = searchParams?.tab || "overview";
+
+  // Fetch courses, enrollments, and quiz attempts owned by this instructor
+  const [courses, enrollments, quizAttempts] = await Promise.all([
+    prisma.course.findMany({
+      where: { instructorId: user.id },
+      include: {
+        category: { select: { name: true } },
+        sections: {
+          include: { lessons: true },
+        },
+        _count: {
+          select: { enrollments: true, reviews: true },
+        },
       },
-      _count: {
-        select: { enrollments: true, reviews: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.enrollment.findMany({
+      where: { course: { instructorId: user.id } },
+      include: {
+        user: { select: { id: true, name: true, email: true, avatar: true } },
+        course: { select: { id: true, title: true } },
       },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+      orderBy: { enrolledAt: "desc" },
+    }),
+    prisma.quizAttempt.findMany({
+      where: { quiz: { course: { instructorId: user.id } } },
+      include: {
+        user: { select: { id: true, name: true, email: true, avatar: true } },
+        quiz: {
+          select: {
+            id: true,
+            title: true,
+            passingScore: true,
+            course: { select: { id: true, title: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
 
   const totalCourses = courses.length;
   const totalStudents = courses.reduce(
@@ -95,41 +129,243 @@ export default async function PengajarDashboardPage() {
           </div>
         </div>
 
-        {/* Analytics Summary */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-blue-50 text-brand-600 flex items-center justify-center">
-              <BookOpen className="w-6 h-6" />
+        {/* Analytics Summary (tampil di overview) */}
+        {activeTab === "overview" && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-blue-50 text-brand-600 flex items-center justify-center">
+                <BookOpen className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-xs text-slate-500 font-semibold uppercase">Total Kursus Dibuat</p>
+                <p className="text-2xl font-black text-slate-900">{totalCourses}</p>
+              </div>
             </div>
-            <div>
-              <p className="text-xs text-slate-500 font-semibold uppercase">Total Kursus Dibuat</p>
-              <p className="text-2xl font-black text-slate-900">{totalCourses}</p>
+
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <Users className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-xs text-slate-500 font-semibold uppercase">Total Murid Terdaftar</p>
+                <p className="text-2xl font-black text-slate-900">{totalStudents}</p>
+              </div>
+            </div>
+
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+                <DollarSign className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-xs text-slate-500 font-semibold uppercase">Estimasi Akumulasi Pendapatan</p>
+                <p className="text-2xl font-black text-slate-900">{formatRupiah(totalRevenue)}</p>
+              </div>
             </div>
           </div>
+        )}
 
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <Users className="w-6 h-6" />
+        {/* TAB: Peserta & Progres */}
+        {activeTab === "students" && (
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                  <Users className="w-5 h-5 text-blue-600" />
+                  <span>Peserta & Progres Belajar</span>
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Daftar siswa yang terdaftar di kursus Anda beserta progres materi mereka.
+                </p>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold">
+                {enrollments.length} Pendaftaran
+              </span>
             </div>
-            <div>
-              <p className="text-xs text-slate-500 font-semibold uppercase">Total Murid Terdaftar</p>
-              <p className="text-2xl font-black text-slate-900">{totalStudents}</p>
-            </div>
+
+            {enrollments.length === 0 ? (
+              <div className="p-12 text-center text-sm text-slate-500">
+                Belum ada peserta yang mendaftar pada kursus Anda.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 border-b border-slate-100">
+                    <tr>
+                      <th className="text-left px-6 py-3 text-xs font-bold text-slate-500 uppercase">Siswa</th>
+                      <th className="text-left px-4 py-3 text-xs font-bold text-slate-500 uppercase">Kursus</th>
+                      <th className="text-center px-4 py-3 text-xs font-bold text-slate-500 uppercase">Progres</th>
+                      <th className="text-center px-4 py-3 text-xs font-bold text-slate-500 uppercase">Status</th>
+                      <th className="text-right px-6 py-3 text-xs font-bold text-slate-500 uppercase">Tgl Daftar</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {enrollments.map((enr) => {
+                      const pct = Math.round(enr.progress);
+                      const done = enr.isCompleted || pct >= 100;
+                      return (
+                        <tr key={enr.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-3">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={
+                                  enr.user.avatar ||
+                                  `https://api.dicebear.com/7.x/avataaars/svg?seed=${enr.user.name}`
+                                }
+                                alt={enr.user.name}
+                                className="w-8 h-8 rounded-full object-cover border border-slate-200"
+                              />
+                              <div>
+                                <p className="font-bold text-slate-900 text-xs">{enr.user.name}</p>
+                                <p className="text-[11px] text-slate-400">{enr.user.email}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4">
+                            <p className="text-xs font-semibold text-slate-700 max-w-xs truncate">
+                              {enr.course.title}
+                            </p>
+                          </td>
+                          <td className="px-4 py-4">
+                            <div className="flex items-center justify-center gap-2">
+                              <div className="w-24 h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${done ? "bg-emerald-500" : "bg-brand-500"}`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                              <span className="text-xs font-bold text-slate-700 font-mono">{pct}%</span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4 text-center">
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                                done ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"
+                              }`}
+                            >
+                              {done ? "Selesai" : "Aktif"}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 text-right text-xs text-slate-400">
+                            {new Date(enr.enrolledAt).toLocaleDateString("id-ID", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
+        )}
 
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-              <DollarSign className="w-6 h-6" />
+        {/* TAB: Rekap Nilai Kuis */}
+        {activeTab === "results" && (
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                  <BarChart3 className="w-5 h-5 text-purple-600" />
+                  <span>Rekap Hasil & Nilai Kuis Siswa</span>
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Pantau nilai evaluasi kuis seluruh peserta pada kursus yang Anda ajar.
+                </p>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-xs font-bold">
+                {quizAttempts.length} Percobaan
+              </span>
             </div>
-            <div>
-              <p className="text-xs text-slate-500 font-semibold uppercase">Estimasi Akumulasi Pendapatan</p>
-              <p className="text-2xl font-black text-slate-900">{formatRupiah(totalRevenue)}</p>
-            </div>
+
+            {quizAttempts.length === 0 ? (
+              <div className="p-12 text-center text-sm text-slate-500">
+                Belum ada siswa yang mengerjakan kuis pada kursus Anda.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 border-b border-slate-100">
+                    <tr>
+                      <th className="text-left px-6 py-3 text-xs font-bold text-slate-500 uppercase">Siswa</th>
+                      <th className="text-left px-4 py-3 text-xs font-bold text-slate-500 uppercase">Kuis & Kursus</th>
+                      <th className="text-center px-4 py-3 text-xs font-bold text-slate-500 uppercase">Nilai</th>
+                      <th className="text-center px-4 py-3 text-xs font-bold text-slate-500 uppercase">Status</th>
+                      <th className="text-right px-6 py-3 text-xs font-bold text-slate-500 uppercase">Tanggal</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {quizAttempts.map((attempt) => (
+                      <tr key={attempt.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={
+                                attempt.user.avatar ||
+                                `https://api.dicebear.com/7.x/avataaars/svg?seed=${attempt.user.name}`
+                              }
+                              alt={attempt.user.name}
+                              className="w-8 h-8 rounded-full object-cover border border-slate-200"
+                            />
+                            <div>
+                              <p className="font-bold text-slate-900 text-xs">{attempt.user.name}</p>
+                              <p className="text-[11px] text-slate-400">{attempt.user.email}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-4">
+                          <p className="text-xs font-bold text-slate-800">{attempt.quiz.title}</p>
+                          <p className="text-[11px] text-slate-500 truncate max-w-xs">
+                            {attempt.quiz.course.title}
+                          </p>
+                        </td>
+                        <td className="px-4 py-4 text-center">
+                          <span className="font-black text-base text-slate-900">
+                            {Math.round(attempt.score)}%
+                          </span>
+                        </td>
+                        <td className="px-4 py-4 text-center">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                              attempt.isPassed
+                                ? "bg-emerald-100 text-emerald-700"
+                                : "bg-red-100 text-red-600"
+                            }`}
+                          >
+                            {attempt.isPassed ? (
+                              <>
+                                <CheckCircle className="w-3.5 h-3.5" /> Lulus
+                              </>
+                            ) : (
+                              <>
+                                <XCircle className="w-3.5 h-3.5" /> Belum Lulus
+                              </>
+                            )}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-right text-xs text-slate-400">
+                          {new Date(attempt.createdAt).toLocaleDateString("id-ID", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        </div>
+        )}
 
-        {/* Courses Table / Cards */}
-        <div id="daftar-kursus" className="space-y-6 scroll-mt-24">
+        {/* Courses Table / Cards (tampil di overview dan ?tab=courses) */}
+        {(activeTab === "overview" || activeTab === "courses") && (
+          <div id="daftar-kursus" className="space-y-6 scroll-mt-24">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-slate-900">
               Daftar Kursus Anda
@@ -249,7 +485,8 @@ export default async function PengajarDashboardPage() {
               </Link>
             </div>
           )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
