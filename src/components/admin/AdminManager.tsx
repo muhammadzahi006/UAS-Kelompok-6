@@ -45,10 +45,15 @@ export default function AdminManager({
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
 
-  const [activeTab, setActiveTab] = useState<"users" | "courses" | "categories" | "purchases">(
-    tabParam === "courses" || tabParam === "categories" || tabParam === "purchases"
+  const [activeTab, setActiveTab] = useState<
+    "overview" | "users" | "courses" | "categories" | "purchases"
+  >(
+    tabParam === "users" ||
+      tabParam === "courses" ||
+      tabParam === "categories" ||
+      tabParam === "purchases"
       ? tabParam
-      : "users"
+      : "overview"
   );
 
   useEffect(() => {
@@ -60,7 +65,7 @@ export default function AdminManager({
     ) {
       setActiveTab(tabParam);
     } else if (!tabParam) {
-      setActiveTab("users");
+      setActiveTab("overview");
     }
   }, [tabParam]);
   const [usersList, setUsersList] = useState(initialUsers);
@@ -230,111 +235,134 @@ export default function AdminManager({
 
   return (
     <div className="space-y-8">
-      {/* Platform Metrics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-            <Users className="w-6 h-6" />
+      {/* Overview: Dashboard Admin */}
+      {activeTab === "overview" && (
+        <div className="space-y-8">
+          {/* Platform Metrics Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+                <Users className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-xs text-slate-500 font-semibold uppercase">Total Pengguna</p>
+                <p className="text-2xl font-black text-slate-900">{stats.totalUsers}</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  {stats.totalPengajar} Guru • {stats.totalMurid} Murid
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-blue-50 text-brand-600 flex items-center justify-center">
+                <BookOpen className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-xs text-slate-500 font-semibold uppercase">Total Kursus</p>
+                <p className="text-2xl font-black text-slate-900">{stats.totalCourses}</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  {stats.publishedCourses} Terbit aktif
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <FolderTree className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-xs text-slate-500 font-semibold uppercase">Pendaftaran Murid</p>
+                <p className="text-2xl font-black text-slate-900">{stats.totalEnrollments}</p>
+                <p className="text-[11px] text-emerald-600 mt-0.5 font-medium">
+                  Akses Aktif di Kelas
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <Award className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-xs text-slate-500 font-semibold uppercase">Sertifikat Terbit</p>
+                <p className="text-2xl font-black text-slate-900">{stats.totalCertificates}</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Verifikasi Digital Resmi
+                </p>
+              </div>
+            </div>
           </div>
-          <div>
-            <p className="text-xs text-slate-500 font-semibold uppercase">Total Pengguna</p>
-            <p className="text-2xl font-black text-slate-900">{stats.totalUsers}</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              {stats.totalPengajar} Guru • {stats.totalMurid} Murid
-            </p>
+
+          {/* Ringkasan Cepat */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-base text-slate-900">Pengguna Terbaru</h3>
+                <Link
+                  href="/admin/dashboard?tab=users"
+                  className="text-xs font-bold text-purple-600 hover:underline"
+                >
+                  Kelola Semua →
+                </Link>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {usersList.slice(0, 5).map((u) => (
+                  <div key={u.id} className="py-2.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 truncate">{u.name}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded font-bold uppercase text-[10px] shrink-0 ${
+                        u.role === "ADMIN"
+                          ? "bg-purple-100 text-purple-700"
+                          : u.role === "PENGAJAR"
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-blue-100 text-blue-700"
+                      }`}
+                    >
+                      {u.role}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-base text-slate-900">Kursus Terbaru</h3>
+                <Link
+                  href="/admin/dashboard?tab=courses"
+                  className="text-xs font-bold text-emerald-600 hover:underline"
+                >
+                  Moderasi Kursus →
+                </Link>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {coursesList.slice(0, 5).map((c) => (
+                  <div key={c.id} className="py-2.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 truncate">{c.title}</p>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        Oleh {c.instructor?.name} • {c._count?.enrollments || 0} Murid
+                      </p>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${
+                        c.isPublished
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {c.isPublished ? "Terbit" : "Draf"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
-
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-50 text-brand-600 flex items-center justify-center">
-            <BookOpen className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs text-slate-500 font-semibold uppercase">Total Kursus</p>
-            <p className="text-2xl font-black text-slate-900">{stats.totalCourses}</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              {stats.publishedCourses} Terbit aktif
-            </p>
-          </div>
-        </div>
-
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <FolderTree className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs text-slate-500 font-semibold uppercase">Pendaftaran Murid</p>
-            <p className="text-2xl font-black text-slate-900">{stats.totalEnrollments}</p>
-            <p className="text-[11px] text-emerald-600 mt-0.5 font-medium">
-              Akses Aktif di Kelas
-            </p>
-          </div>
-        </div>
-
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-            <Award className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs text-slate-500 font-semibold uppercase">Sertifikat Terbit</p>
-            <p className="text-2xl font-black text-slate-900">{stats.totalCertificates}</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Verifikasi Digital Resmi
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Tabs Navigation */}
-      <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-2">
-        <button
-          onClick={() => setActiveTab("users")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs transition-all ${
-            activeTab === "users"
-              ? "bg-purple-600 text-white shadow-sm"
-              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          <span>Manajemen Pengguna ({usersList.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("courses")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs transition-all ${
-            activeTab === "courses"
-              ? "bg-brand-500 text-white shadow-sm"
-              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-          }`}
-        >
-          <BookOpen className="w-4 h-4" />
-          <span>Moderasi Kursus ({coursesList.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("categories")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs transition-all ${
-            activeTab === "categories"
-              ? "bg-emerald-600 text-white shadow-sm"
-              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-          }`}
-        >
-          <FolderTree className="w-4 h-4" />
-          <span>Kategori ({categoriesList.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("purchases")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs transition-all ${
-            activeTab === "purchases"
-              ? "bg-amber-600 text-white shadow-sm"
-              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-          }`}
-        >
-          <CreditCard className="w-4 h-4" />
-          <span>Pembayaran Kuis ({purchasesList.length})</span>
-        </button>
-      </div>
+      )}
 
       {/* Tab 1: Users Table */}
       {activeTab === "users" && (

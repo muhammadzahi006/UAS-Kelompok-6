@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -17,7 +18,6 @@ import {
   X,
   GraduationCap,
   Shield,
-  Award,
   BarChart3,
 } from "lucide-react";
 
@@ -65,25 +65,45 @@ const ICON_MAP = {
   results: BarChart3,
 };
 
-export default function PortalSidebar({
+// Komponen inner yang membaca searchParams — wajib dibungkus Suspense
+function SidebarInner({
   user,
   portalTitle,
   items,
   footerText,
-  children,
-}: PortalSidebarProps) {
+  mobileOpen,
+  setMobileOpen,
+}: Omit<PortalSidebarProps, "children"> & {
+  mobileOpen: boolean;
+  setMobileOpen: (v: boolean) => void;
+}) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const currentTab = searchParams.get("tab");
-  const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Baca currentTab dari URL — gunakan useEffect + window.location sebagai
+  // sumber kebenaran agar selalu sinkron setelah client navigation
+  const [currentTab, setCurrentTab] = useState<string | null>(() => {
+    // Initial value dari searchParams (tersedia saat hydration)
+    return searchParams.get("tab");
+  });
+
+  useEffect(() => {
+    // Setelah navigasi, paksa baca ulang dari window.location agar tidak stale
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      setCurrentTab(params.get("tab"));
+    }
+  }, [pathname, searchParams]);
 
   const isItemActive = (item: SidebarItem) => {
     const baseHref = item.href.split("?")[0].split("#")[0];
 
     if (item.matchTab) {
+      // Item dengan tab: hanya aktif jika pathname EXACT cocok DAN tab cocok
       return pathname === baseHref && currentTab === item.matchTab;
     }
 
+    // Item tanpa matchTab (mis. Dashboard Admin utama): aktif HANYA jika tidak ada currentTab
     if (baseHref === "/admin/dashboard" || baseHref === "/pengajar/dashboard") {
       return pathname === baseHref && !currentTab;
     }
@@ -97,7 +117,7 @@ export default function PortalSidebar({
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full bg-white border-r border-slate-200 select-none">
-      {/* Top User Profile Header (Matching Reference Screenshot) */}
+      {/* Top User Profile Header */}
       <div className="p-5 border-b border-slate-100 flex items-center gap-3.5">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -155,8 +175,7 @@ export default function PortalSidebar({
               <div className="flex items-center gap-3 min-w-0">
                 <IconComponent
                   className={`w-4 h-4 shrink-0 ${
-                    item.iconColor ||
-                    (active ? "text-emerald-600" : "text-emerald-600")
+                    item.iconColor || "text-emerald-600"
                   }`}
                 />
                 <span className="truncate">{item.label}</span>
@@ -173,7 +192,7 @@ export default function PortalSidebar({
         })}
       </div>
 
-      {/* Bottom Status Footer (Matching Reference Screenshot) */}
+      {/* Bottom Status Footer */}
       <div className="p-4 border-t border-slate-200 bg-slate-50/70">
         <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
           <span>{footerText}</span>
@@ -184,7 +203,7 @@ export default function PortalSidebar({
   );
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex bg-slate-50">
+    <>
       {/* Desktop Fixed Left Sidebar */}
       <aside className="hidden lg:block w-64 xl:w-72 shrink-0 sticky top-16 h-[calc(100vh-4rem)]">
         <SidebarContent />
@@ -209,6 +228,36 @@ export default function PortalSidebar({
           </div>
         </div>
       )}
+    </>
+  );
+}
+
+export default function PortalSidebar({
+  user,
+  portalTitle,
+  items,
+  footerText,
+  children,
+}: PortalSidebarProps) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  return (
+    <div className="min-h-[calc(100vh-4rem)] flex bg-slate-50">
+      {/* Sidebar dibungkus Suspense tersendiri agar useSearchParams selalu fresh */}
+      <Suspense
+        fallback={
+          <aside className="hidden lg:block w-64 xl:w-72 shrink-0 sticky top-16 h-[calc(100vh-4rem)] bg-white border-r border-slate-200" />
+        }
+      >
+        <SidebarInner
+          user={user}
+          portalTitle={portalTitle}
+          items={items}
+          footerText={footerText}
+          mobileOpen={mobileOpen}
+          setMobileOpen={setMobileOpen}
+        />
+      </Suspense>
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
