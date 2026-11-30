@@ -54,8 +54,8 @@ export default async function PengajarDashboardPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 py-10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+    <div className="py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-6xl mx-auto space-y-8">
         {/* Header */}
         <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
@@ -78,7 +78,7 @@ export default async function PengajarDashboardPage() {
                 </span>
               </div>
               <p className="text-sm text-slate-500 mt-1">
-                Kelola kurikulum kursus Anda, upload materi ke Cloudflare R2, dan pantau perkembangan murid.
+                Kelola kurikulum kursus Anda, susun materi pembelajaran matematika, dan pantau perkembangan murid.
               </p>
             </div>
           </div>
@@ -129,7 +129,7 @@ export default async function PengajarDashboardPage() {
         </div>
 
         {/* Courses Table / Cards */}
-        <div className="space-y-6">
+        <div id="daftar-kursus" className="space-y-6 scroll-mt-24">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-slate-900">
               Daftar Kursus Anda

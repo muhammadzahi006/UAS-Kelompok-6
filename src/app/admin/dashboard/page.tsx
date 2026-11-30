@@ -92,8 +92,8 @@ export default async function AdminDashboardPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 py-10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+    <div className="py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-6xl mx-auto space-y-8">
         <div>
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-700 text-xs font-bold uppercase">
@@ -101,7 +101,7 @@ export default async function AdminDashboardPage() {
             </span>
           </div>
           <h1 className="text-3xl font-black text-slate-900 tracking-tight mt-2">
-            Pusat Kendali Platform CourseraID
+            Pusat Kendali Platform Eduvibe
           </h1>
           <p className="text-sm text-slate-500 mt-1">
             Kelola seluruh data pengguna, tinjau penerbitan kursus, dan kelola kategori platform.

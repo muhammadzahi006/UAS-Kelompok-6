@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   Users,
@@ -42,8 +42,27 @@ export default function AdminManager({
   quizPurchases: initialPurchases = [],
 }: AdminManagerProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
 
-  const [activeTab, setActiveTab] = useState<"users" | "courses" | "categories" | "purchases">("users");
+  const [activeTab, setActiveTab] = useState<"users" | "courses" | "categories" | "purchases">(
+    tabParam === "courses" || tabParam === "categories" || tabParam === "purchases"
+      ? tabParam
+      : "users"
+  );
+
+  useEffect(() => {
+    if (
+      tabParam === "users" ||
+      tabParam === "courses" ||
+      tabParam === "categories" ||
+      tabParam === "purchases"
+    ) {
+      setActiveTab(tabParam);
+    } else if (!tabParam) {
+      setActiveTab("users");
+    }
+  }, [tabParam]);
   const [usersList, setUsersList] = useState(initialUsers);
   const [coursesList, setCoursesList] = useState(initialCourses);
   const [categoriesList, setCategoriesList] = useState(initialCategories);
