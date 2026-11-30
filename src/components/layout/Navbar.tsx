@@ -33,6 +33,13 @@ export default function Navbar() {
   };
 
   const userRole = user?.role;
+  const isStaff = userRole === "ADMIN" || userRole === "PENGAJAR";
+  const brandHref =
+    userRole === "ADMIN"
+      ? "/admin/dashboard"
+      : userRole === "PENGAJAR"
+      ? "/pengajar/dashboard"
+      : "/";
 
   return (
     <nav className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-sm transition-all">
@@ -41,7 +48,7 @@ export default function Navbar() {
           {/* Logo & Brand */}
           <div className="flex items-center gap-6">
             <Link
-              href="/"
+              href={brandHref}
               className="flex items-center gap-2.5 group transition-transform duration-200 hover:scale-[1.02] active:scale-95"
             >
               <EduvibeLogo size={38} className="shadow-sm group-hover:shadow transition-shadow" />
@@ -55,36 +62,40 @@ export default function Navbar() {
               </div>
             </Link>
 
-            {/* Catalog Button */}
-            <Link
-              href="/courses"
-              className={`hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-semibold transition-all duration-200 hover:scale-[1.02] active:scale-95 ${
-                pathname.startsWith("/courses")
-                  ? "bg-brand-50 text-brand-600 shadow-sm"
-                  : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-              }`}
-            >
-              <Compass className="w-4 h-4 text-brand-500" />
-              <span>Katalog Kursus</span>
-            </Link>
+            {/* Catalog Button (Hanya untuk Tamu & Murid) */}
+            {!isStaff && (
+              <Link
+                href="/courses"
+                className={`hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-semibold transition-all duration-200 hover:scale-[1.02] active:scale-95 ${
+                  pathname.startsWith("/courses")
+                    ? "bg-brand-50 text-brand-600 shadow-sm"
+                    : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                }`}
+              >
+                <Compass className="w-4 h-4 text-brand-500" />
+                <span>Katalog Kursus</span>
+              </Link>
+            )}
           </div>
 
-          {/* Search bar */}
-          <form
-            onSubmit={handleSearch}
-            className="hidden lg:flex items-center flex-1 max-w-md mx-6"
-          >
-            <div className="relative w-full">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Cari materi matematika... (cth: Aljabar, Trigonometri, Kalkulus)"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white focus:shadow-md transition-all placeholder:text-slate-400"
-              />
-            </div>
-          </form>
+          {/* Search bar (Hanya untuk Tamu & Murid) */}
+          {!isStaff && (
+            <form
+              onSubmit={handleSearch}
+              className="hidden lg:flex items-center flex-1 max-w-md mx-6"
+            >
+              <div className="relative w-full">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Cari materi matematika... (cth: Aljabar, Trigonometri, Kalkulus)"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white focus:shadow-md transition-all placeholder:text-slate-400"
+                />
+              </div>
+            </form>
+          )}
 
           {/* Navigation Links based on Role */}
           <div className="hidden md:flex items-center gap-3">
@@ -252,26 +263,30 @@ export default function Navbar() {
       {/* Mobile Drawer */}
       {isMobileMenuOpen && (
         <div className="md:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-3">
-          <form onSubmit={handleSearch} className="mb-3">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Cari materi matematika..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl"
-              />
-            </div>
-          </form>
+          {!isStaff && (
+            <>
+              <form onSubmit={handleSearch} className="mb-3">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Cari materi matematika..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl"
+                  />
+                </div>
+              </form>
 
-          <Link
-            href="/courses"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="block py-2 text-sm font-semibold text-slate-700 hover:text-brand-600"
-          >
-            Jelajahi Katalog Kursus
-          </Link>
+              <Link
+                href="/courses"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="block py-2 text-sm font-semibold text-slate-700 hover:text-brand-600"
+              >
+                Jelajahi Katalog Kursus
+              </Link>
+            </>
+          )}
 
           {user ? (
             <div className="border-t border-slate-200 pt-3 space-y-2">

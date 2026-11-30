@@ -28,7 +28,6 @@ export default async function PengajarLayout({
   });
 
   const pengajarItems: SidebarItem[] = [
-    { label: "Home", href: "/", icon: "home", iconColor: "text-slate-700" },
     {
       label: "Dashboard Pengajar",
       href: "/pengajar/dashboard",
@@ -46,12 +45,6 @@ export default async function PengajarLayout({
       href: "/pengajar/dashboard#daftar-kursus",
       icon: "courses",
       iconColor: "text-emerald-600",
-    },
-    {
-      label: "Katalog Publik",
-      href: "/courses",
-      icon: "catalog",
-      iconColor: "text-indigo-600",
     },
   ];
 

@@ -19,7 +19,6 @@ export default async function AdminLayout({
   const totalUsers = await prisma.user.count();
 
   const adminItems: SidebarItem[] = [
-    { label: "Home", href: "/", icon: "home", iconColor: "text-slate-700" },
     {
       label: "Dashboard Admin",
       href: "/admin/dashboard",
@@ -53,12 +52,6 @@ export default async function AdminLayout({
       icon: "purchases",
       iconColor: "text-indigo-600",
       matchTab: "purchases",
-    },
-    {
-      label: "Katalog Publik",
-      href: "/courses",
-      icon: "catalog",
-      iconColor: "text-brand-600",
     },
   ];
 

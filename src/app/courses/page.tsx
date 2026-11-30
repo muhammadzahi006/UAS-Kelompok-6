@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 import CourseCard from "@/components/courses/CourseCard";
 import { Search, Filter, Compass, BookOpen } from "lucide-react";
 
@@ -69,6 +71,14 @@ async function getCategories() {
 export const dynamic = "force-dynamic";
 
 export default async function CoursesCatalogPage({ searchParams }: CoursesPageProps) {
+  const user = await getCurrentUser();
+  if (user?.role === "ADMIN") {
+    redirect("/admin/dashboard");
+  }
+  if (user?.role === "PENGAJAR") {
+    redirect("/pengajar/dashboard");
+  }
+
   const [courses, categories] = await Promise.all([
     getCourses(searchParams),
     getCategories(),

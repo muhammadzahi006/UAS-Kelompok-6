@@ -88,8 +88,16 @@ function LoginForm() {
         throw error;
       }
 
-      await fetch("/api/auth/profile", { cache: "no-store" });
-      router.push(callbackUrl);
+      const profileRes = await fetch("/api/auth/profile", { cache: "no-store" });
+      let targetUrl = searchParams.get("callbackUrl");
+      if (!targetUrl && profileRes.ok) {
+        const profileData = await profileRes.json();
+        const role = profileData?.user?.role;
+        if (role === "ADMIN") targetUrl = "/admin/dashboard";
+        else if (role === "PENGAJAR") targetUrl = "/pengajar/dashboard";
+        else targetUrl = "/murid/dashboard";
+      }
+      router.push(targetUrl || "/");
       router.refresh();
     } catch (err) {
       setErrorMessage(
