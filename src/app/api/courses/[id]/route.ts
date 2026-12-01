@@ -24,6 +24,13 @@ export async function GET(
       return NextResponse.json({ error: "Kursus tidak ditemukan" }, { status: 404 });
     }
 
+    if (!course.isPublished) {
+      const user = await getCurrentUser();
+      if (!user || (user.role !== "ADMIN" && course.instructorId !== user.id)) {
+        return NextResponse.json({ error: "Kursus tidak ditemukan" }, { status: 404 });
+      }
+    }
+
     return NextResponse.json(course);
   } catch (error) {
     return NextResponse.json({ error: "Server error" }, { status: 500 });
@@ -54,20 +61,31 @@ export async function PUT(
 
     const data = await req.json();
 
+    const parsedPrice =
+      data.price !== undefined ? Number(data.price) : course.price;
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      return NextResponse.json({ error: "Harga kursus tidak valid" }, { status: 400 });
+    }
+
+    const nextCategoryId =
+      typeof data.categoryId === "string" && data.categoryId.trim()
+        ? data.categoryId.trim()
+        : course.categoryId;
+
     const updated = await prisma.course.update({
       where: { id: params.id },
       data: {
         title: data.title ?? course.title,
         subtitle: data.subtitle ?? course.subtitle,
         description: data.description ?? course.description,
-        categoryId: data.categoryId ?? course.categoryId,
+        categoryId: nextCategoryId,
         level: data.level ?? course.level,
-        price: data.price !== undefined ? parseFloat(data.price) : course.price,
+        price: parsedPrice,
         thumbnail: data.thumbnail ?? course.thumbnail,
         requirements: data.requirements ?? course.requirements,
         objectives: data.objectives ?? course.objectives,
         isPublished:
-          data.isPublished !== undefined ? data.isPublished : course.isPublished,
+          data.isPublished !== undefined ? Boolean(data.isPublished) : course.isPublished,
       },
     });
 

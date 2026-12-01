@@ -89,7 +89,11 @@ function LoginForm() {
       }
 
       const profileRes = await fetch("/api/auth/profile", { cache: "no-store" });
-      let targetUrl = searchParams.get("callbackUrl");
+      const rawCallback = searchParams.get("callbackUrl");
+      let targetUrl =
+        rawCallback && rawCallback.startsWith("/") && !rawCallback.startsWith("//")
+          ? rawCallback
+          : null;
       if (!targetUrl && profileRes.ok) {
         const profileData = await profileRes.json();
         const role = profileData?.user?.role;

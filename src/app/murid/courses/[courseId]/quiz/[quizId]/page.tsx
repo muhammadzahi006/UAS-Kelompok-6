@@ -95,6 +95,9 @@ export default function QuizPage({
         setQuiz(null);
       } else if (data.error) {
         setError(data.error);
+      } else if (data.courseId && data.courseId !== params.courseId) {
+        setError("Kuis tidak ditemukan pada kursus ini.");
+        setQuiz(null);
       } else {
         setPaymentGate(null);
         setQuiz(data);
@@ -353,8 +356,8 @@ export default function QuizPage({
             </h2>
             <p className="text-slate-600 text-sm mb-6 max-w-lg mx-auto">
               {result.isPassed
-                ? `Luar biasa! Anda mencapai nilai ${result.score}% (di atas batas minimum 75%). Sertifikat resmi kelulusan telah diterbitkan!`
-                : `Anda memperoleh nilai ${result.score}%. Syarat kelulusan sertifikat adalah minimal 75%. Pelajari kembali materi modul dan ulangi kuis.`}
+                ? `Luar biasa! Anda mencapai nilai ${result.score}% (di atas batas minimum ${result.passingScore ?? quiz.passingScore}%). Sertifikat resmi kelulusan telah diterbitkan!`
+                : `Anda memperoleh nilai ${result.score}%. Syarat kelulusan sertifikat adalah minimal ${result.passingScore ?? quiz.passingScore}%. Pelajari kembali materi modul dan ulangi kuis.`}
             </p>
 
             <div className="grid grid-cols-3 gap-4 mb-8">
@@ -367,7 +370,7 @@ export default function QuizPage({
                 <p className="text-xs text-slate-500 mt-1 font-medium">Jawaban Benar</p>
               </div>
               <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
-                <p className="text-3xl font-black text-slate-700">75%</p>
+                <p className="text-3xl font-black text-slate-700">{result.passingScore ?? quiz.passingScore}%</p>
                 <p className="text-xs text-slate-500 mt-1 font-medium">Passing Grade</p>
               </div>
             </div>
@@ -410,8 +413,28 @@ export default function QuizPage({
     );
   }
 
-  const question = quiz.questions[currentQ];
   const totalQ = quiz.questions.length;
+  if (totalQ === 0) {
+    return (
+      <div className="min-h-screen bg-slate-50 py-16 px-4 flex items-center justify-center">
+        <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 p-8 text-center shadow-sm space-y-4">
+          <h1 className="text-xl font-black text-slate-900">{quiz.title}</h1>
+          <p className="text-sm text-slate-500">
+            Kuis ini belum memiliki soal. Silakan kembali ke materi kursus atau hubungi pengajar.
+          </p>
+          <Link
+            href={`/murid/courses/${params.courseId}/learn`}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-bold rounded-xl"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            Kembali ke Materi
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const question = quiz.questions[currentQ];
   const answered = Object.keys(answers).length;
   const progress = (answered / totalQ) * 100;
 
@@ -429,7 +452,7 @@ export default function QuizPage({
           <div>
             <h1 className="text-xl font-black text-slate-900">{quiz.title}</h1>
             <p className="text-xs text-slate-500">
-              {quiz.course.title} · Passing Grade Kelulusan: <strong className="text-slate-800">75%</strong>
+              {quiz.course.title} · Passing Grade Kelulusan: <strong className="text-slate-800">{quiz.passingScore}%</strong>
             </p>
           </div>
         </div>
@@ -548,7 +571,7 @@ export default function QuizPage({
           <p className="text-xs font-bold text-slate-700 mb-3 uppercase tracking-wider">
             Lembar Jawaban ({answered}/{totalQ} Terisi)
           </p>
-          <div className="grid grid-cols-5 sm:grid-cols-15 gap-2">
+          <div className="grid grid-cols-5 sm:grid-cols-10 gap-2">
             {quiz.questions.map((q, idx) => (
               <button
                 key={q.id}

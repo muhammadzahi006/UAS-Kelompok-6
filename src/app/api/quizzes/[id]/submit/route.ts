@@ -104,8 +104,7 @@ export async function POST(
     }
 
     const score = totalWeight > 0 ? (earnedWeight / totalWeight) * 100 : 0;
-    // Passing grade minimal 75%
-    const isPassed = score >= Math.max(quiz.passingScore, 75);
+    const isPassed = score >= quiz.passingScore;
 
     // Simpan QuizAttempt + QuizAnswer
     const attempt = await prisma.quizAttempt.create({
@@ -149,24 +148,34 @@ export async function POST(
         const certCode = `EDUVIBE-${Date.now().toString(36).toUpperCase()}-${Math.floor(
           1000 + Math.random() * 9000
         )}`;
-        certificate = await prisma.certificate.create({
-          data: {
-            userId: user.id,
-            courseId: quiz.courseId,
-            certificateCode: certCode,
-          },
-        });
+        try {
+          certificate = await prisma.certificate.create({
+            data: {
+              userId: user.id,
+              courseId: quiz.courseId,
+              certificateCode: certCode,
+            },
+          });
+        } catch (err) {
+          if ((err as { code?: string }).code !== "P2002") throw err;
+          certificate = await prisma.certificate.findUnique({
+            where: {
+              userId_courseId: {
+                userId: user.id,
+                courseId: quiz.courseId,
+              },
+            },
+          });
+        }
       } else {
         certificate = existingCert;
       }
 
-      // Tandai juga enrollment selesai jika belum
-      await prisma.enrollment.update({
+      // Tandai juga enrollment selesai jika user punya enrollment (aman untuk pengajar/admin)
+      await prisma.enrollment.updateMany({
         where: {
-          userId_courseId: {
-            userId: user.id,
-            courseId: quiz.courseId,
-          },
+          userId: user.id,
+          courseId: quiz.courseId,
         },
         data: {
           isCompleted: true,
@@ -184,7 +193,7 @@ export async function POST(
             : "📝 Hasil Kuis Tersedia",
           body: `Nilai Anda: ${Math.round(score)}% pada kuis "${quiz.title}". ${isPassed
               ? "Lulus dengan predikat memuaskan! Sertifikat telah diterbitkan."
-              : "Nilai minimum kelulusan adalah 75%. Pelajari kembali materi dan coba lagi!"
+              : `Nilai minimum kelulusan adalah ${quiz.passingScore}%. Pelajari kembali materi dan coba lagi!`
             }`,
           url: isPassed && certificate ? `/certificate/${certificate.certificateCode}` : `/murid/dashboard`,
           targetUserId: user.id,
@@ -200,7 +209,7 @@ export async function POST(
       isPassed,
       correctCount,
       totalQuestions: quiz.questions.length,
-      passingScore: Math.max(quiz.passingScore, 75),
+      passingScore: quiz.passingScore,
       attemptId: attempt.id,
       certificateCode: certificate?.certificateCode || null,
     });

@@ -41,7 +41,10 @@ function RegisterForm() {
         });
         if (!profileResponse.ok) throw new Error((await profileResponse.json()).error || "Profil gagal dibuat.");
         setSuccessMessage("Akun berhasil dibuat. Mengalihkan ke halaman utama...");
-        setTimeout(() => router.push("/"), 1000);
+        setTimeout(() => {
+          router.push("/");
+          router.refresh();
+        }, 1000);
       } else {
         setSuccessMessage("Pendaftaran berhasil. Periksa email untuk verifikasi, lalu masuk untuk mengaktifkan profil.");
       }
@@ -123,6 +126,7 @@ function RegisterForm() {
             <input
               type="text"
               required
+              minLength={2}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="cth: Ahmad Pratama"

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
@@ -11,8 +11,9 @@ function NavigationProgressInner() {
   const [progress, setProgress] = useState(0);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastRouteRef = useRef("");
 
-  const clearTimers = () => {
+  const clearTimers = useCallback(() => {
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
       timeoutRef.current = null;
@@ -21,9 +22,9 @@ function NavigationProgressInner() {
       clearInterval(intervalRef.current);
       intervalRef.current = null;
     }
-  };
+  }, []);
 
-  const startNavigation = () => {
+  const startNavigation = useCallback(() => {
     clearTimers();
     setIsNavigating(true);
     setProgress(20);
@@ -41,10 +42,13 @@ function NavigationProgressInner() {
       setIsNavigating(false);
       setProgress(0);
     }, 15000);
-  };
+  }, [clearTimers]);
 
   // Selesaikan loading setiap kali URL (pathname / query params) berubah
   useEffect(() => {
+    const query = searchParams.toString();
+    lastRouteRef.current = `${pathname}${query ? `?${query}` : ""}`;
+
     clearTimers();
     setProgress(100);
     const doneTimer = setTimeout(() => {
@@ -53,7 +57,7 @@ function NavigationProgressInner() {
     }, 150);
 
     return () => clearTimeout(doneTimer);
-  }, [pathname, searchParams]);
+  }, [pathname, searchParams, clearTimers]);
 
   // Deteksi klik pada Link internal & tombol back/forward browser
   useEffect(() => {
@@ -104,7 +108,10 @@ function NavigationProgressInner() {
     };
 
     const handlePopState = () => {
-      startNavigation();
+      const nextRoute = `${window.location.pathname}${window.location.search}`;
+      if (nextRoute !== lastRouteRef.current) {
+        startNavigation();
+      }
     };
 
     document.addEventListener("click", handleClick, true);
@@ -115,7 +122,7 @@ function NavigationProgressInner() {
       window.removeEventListener("popstate", handlePopState);
       clearTimers();
     };
-  }, []);
+  }, [startNavigation, clearTimers]);
 
   if (!isNavigating) return null;
 

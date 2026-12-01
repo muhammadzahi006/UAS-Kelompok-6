@@ -15,6 +15,8 @@ import {
   FileQuestion,
   HelpCircle,
   Lightbulb,
+  FileText,
+  Download,
 } from "lucide-react";
 import { formatDuration } from "@/lib/utils";
 
@@ -188,7 +190,8 @@ export default function CoursePlayer({
                 </span>
                 <span className="text-xs text-slate-400 flex items-center gap-1 font-mono">
                   <Clock className="w-3.5 h-3.5" />
-                  Estimasi Baca: {formatDuration(activeLesson?.duration || 420)}
+                  Estimasi Baca:{" "}
+                  {activeLesson?.duration ? formatDuration(activeLesson.duration) : "-"}
                 </span>
               </div>
 
@@ -201,6 +204,18 @@ export default function CoursePlayer({
               </p>
             </div>
 
+            {/* Video Pelajaran (jika ada) */}
+            {activeLesson?.videoUrl && (
+              <div className="bg-black border border-slate-800 rounded-3xl overflow-hidden shadow-xl aspect-video">
+                <video
+                  key={activeLesson.id}
+                  src={activeLesson.videoUrl}
+                  controls
+                  className="w-full h-full object-contain"
+                />
+              </div>
+            )}
+
             {/* Konten Tertulis Modul Pelajaran */}
             <article className="bg-slate-950 border border-slate-800 rounded-3xl p-6 sm:p-10 shadow-xl space-y-6 text-slate-200 leading-relaxed text-sm sm:text-base">
               {activeLesson?.description ? (
@@ -211,6 +226,19 @@ export default function CoursePlayer({
                 <p className="text-slate-500 italic">
                   Konten bacaan modul sedang diperbarui oleh pengajar.
                 </p>
+              )}
+
+              {activeLesson?.attachments && (
+                <a
+                  href={activeLesson.attachments}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-brand-300 transition-colors"
+                >
+                  <FileText className="w-4 h-4" />
+                  <span>Unduh Lampiran Materi</span>
+                  <Download className="w-3.5 h-3.5" />
+                </a>
               )}
 
               {/* Study Tip Box */}
@@ -275,10 +303,16 @@ export default function CoursePlayer({
                 </div>
               </div>
               <Link
-                href={`/murid/dashboard`}
+                href={
+                  course.quizzes && course.quizzes.length > 0
+                    ? `/murid/courses/${course.id}/quiz/${course.quizzes[0].id}`
+                    : `/murid/dashboard`
+                }
                 className="px-5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs rounded-xl shadow-lg transition-all duration-200 hover:scale-[1.02] active:scale-95 shrink-0"
               >
-                Buka Kuis di Dashboard
+                {course.quizzes && course.quizzes.length > 0
+                  ? `Mulai ${course.quizzes[0].title}`
+                  : "Buka Kuis di Dashboard"}
               </Link>
             </div>
           </div>

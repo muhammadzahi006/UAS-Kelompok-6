@@ -17,7 +17,7 @@ export default async function LearnPage({ params }: LearnPageProps) {
     redirect(`/login?callbackUrl=/murid/courses/${params.courseId}/learn`);
   }
 
-  // Get course with sections and lessons
+  // Get course with sections, lessons, and quizzes
   const course = await prisma.course.findUnique({
     where: { id: params.courseId },
     include: {
@@ -32,6 +32,14 @@ export default async function LearnPage({ params }: LearnPageProps) {
           },
         },
       },
+      quizzes: {
+        select: {
+          id: true,
+          title: true,
+          passingScore: true,
+        },
+        orderBy: { createdAt: "asc" },
+      },
     },
   });
 
@@ -39,7 +47,12 @@ export default async function LearnPage({ params }: LearnPageProps) {
     notFound();
   }
 
-  // Get or create enrollment
+  const isStaffOwner = user.role === "ADMIN" || course.instructorId === user.id;
+  if (!course.isPublished && !isStaffOwner) {
+    notFound();
+  }
+
+  // Get or create enrollment (only auto-enroll for free published courses)
   let enrollment = await prisma.enrollment.findUnique({
     where: {
       userId_courseId: {
@@ -50,7 +63,9 @@ export default async function LearnPage({ params }: LearnPageProps) {
   });
 
   if (!enrollment) {
-    // Auto enroll if user opened directly
+    if (course.price > 0 && !isStaffOwner) {
+      redirect(`/courses/${course.slug}`);
+    }
     enrollment = await prisma.enrollment.create({
       data: {
         userId: user.id,

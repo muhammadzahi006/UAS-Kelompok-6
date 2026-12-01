@@ -38,7 +38,7 @@ export default async function CertificatePage({ params }: CertificatePageProps) 
     <div className="min-h-screen bg-slate-100 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Navigation / Action bar */}
-        <div className="flex items-center justify-between no-print">
+        <div className="flex items-center justify-between print:hidden">
           <Link
             href="/murid/dashboard"
             className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 transition-all hover:scale-[1.02] active:scale-95"

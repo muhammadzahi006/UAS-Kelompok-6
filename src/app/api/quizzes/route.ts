@@ -29,16 +29,16 @@ export async function POST(req: NextRequest) {
 
     const { title, description, passingScore, price, courseId } = parsed.data;
 
-    // Pastikan course milik instructor ini
-    const course = await prisma.course.findFirst({
-      where: {
-        id: courseId,
-        instructorId: user.id,
-      },
+    const course = await prisma.course.findUnique({
+      where: { id: courseId },
+      select: { id: true, instructorId: true },
     });
 
-    if (!course && user.role !== "ADMIN") {
-      return NextResponse.json({ error: "Kursus tidak ditemukan atau bukan milik Anda" }, { status: 404 });
+    if (!course) {
+      return NextResponse.json({ error: "Kursus tidak ditemukan" }, { status: 404 });
+    }
+    if (course.instructorId !== user.id && user.role !== "ADMIN") {
+      return NextResponse.json({ error: "Kursus bukan milik Anda" }, { status: 403 });
     }
 
     const quiz = await prisma.quiz.create({

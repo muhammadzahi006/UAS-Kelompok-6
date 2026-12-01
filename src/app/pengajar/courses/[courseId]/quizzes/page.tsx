@@ -115,11 +115,21 @@ export default function PengajarQuizPage() {
   }, [fetchQuizzes, fetchResults]);
 
   const fetchQuizDetail = async (quizId: string) => {
-    const res = await fetch(`/api/quizzes/${quizId}`);
-    const data = await res.json();
-    setQuizzes((prev) =>
-      prev.map((q) => (q.id === quizId ? { ...q, questions: data.questions } : q))
-    );
+    try {
+      const res = await fetch(`/api/quizzes/${quizId}`);
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Gagal memuat detail kuis");
+        return;
+      }
+      setQuizzes((prev) =>
+        prev.map((q) =>
+          q.id === quizId ? { ...q, questions: data.questions || [] } : q
+        )
+      );
+    } catch {
+      setError("Gagal memuat detail kuis");
+    }
   };
 
   const handleCreateOrUpdateQuiz = async (e: React.FormEvent) => {
@@ -264,6 +274,9 @@ export default function PengajarQuizPage() {
         setSuccess("Kuis berhasil dihapus");
         await fetchQuizzes();
         setTimeout(() => setSuccess(""), 3000);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || "Gagal menghapus kuis");
       }
     } catch {
       setError("Gagal menghapus kuis");

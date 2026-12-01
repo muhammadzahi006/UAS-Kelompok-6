@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import EduvibeLogo from "@/components/layout/EduvibeLogo";
 import {
   Search,
@@ -24,6 +24,25 @@ export default function Navbar() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isProfileMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setIsProfileMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsProfileMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isProfileMenuOpen]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -144,7 +163,7 @@ export default function Navbar() {
                 )}
 
                 {/* User Dropdown */}
-                <div className="relative">
+                <div className="relative" ref={profileMenuRef}>
                   <button
                     onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
                     className="flex items-center gap-2 p-1 pl-2 pr-3 rounded-full border border-slate-200 hover:border-slate-300 hover:shadow-sm transition-all duration-200 hover:scale-[1.02] active:scale-95"
@@ -214,7 +233,10 @@ export default function Navbar() {
                         <button
                           onClick={() => {
                             setIsProfileMenuOpen(false);
-                            void signOut().then(() => router.push("/"));
+                            void signOut().then(() => {
+                              router.push("/");
+                              router.refresh();
+                            });
                           }}
                           className="w-full flex items-center gap-2 px-4 py-2 text-xs text-red-600 hover:bg-red-50 font-medium transition-colors text-left"
                         >
@@ -332,7 +354,10 @@ export default function Navbar() {
               <button
                 onClick={() => {
                   setIsMobileMenuOpen(false);
-                  void signOut().then(() => router.push("/"));
+                  void signOut().then(() => {
+                    router.push("/");
+                    router.refresh();
+                  });
                 }}
                 className="block w-full text-left py-2 text-sm text-red-600 font-semibold"
               >

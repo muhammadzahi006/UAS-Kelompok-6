@@ -11,7 +11,8 @@ export async function syncProfile(authUser: {
 }) {
   if (!authUser.email || !authUser.email_confirmed_at) return null;
 
-  const existing = await prisma.user.findUnique({ where: { email: authUser.email } });
+  const normalizedEmail = authUser.email.toLowerCase();
+  const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (existing) {
     if (existing.authUserId === authUser.id) return existing;
     if (existing.authUserId && existing.authUserId !== authUser.id) return null;

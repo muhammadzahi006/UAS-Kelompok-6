@@ -22,7 +22,8 @@ export default function PushNotificationButton() {
       if (!publicKey) throw new Error("NEXT_PUBLIC_VAPID_PUBLIC_KEY belum dikonfigurasi.");
       const permission = await Notification.requestPermission();
       if (permission !== "granted") throw new Error("Izin notifikasi belum diberikan.");
-      const registration = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.register("/sw.js");
+      const registration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: decodeKey(publicKey) });
       const response = await fetch("/api/notifications/subscriptions", {
         method: "POST",

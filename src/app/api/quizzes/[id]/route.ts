@@ -89,8 +89,14 @@ export async function PUT(
     }
 
     const parsedPrice = price !== undefined ? Number(price) : quiz.price;
-    if (Number.isNaN(parsedPrice) || parsedPrice < 0) {
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
       return NextResponse.json({ error: "Harga kuis tidak valid" }, { status: 400 });
+    }
+
+    const parsedPassingScore =
+      passingScore !== undefined ? Number(passingScore) : quiz.passingScore;
+    if (!Number.isFinite(parsedPassingScore) || parsedPassingScore < 0 || parsedPassingScore > 100) {
+      return NextResponse.json({ error: "Passing grade harus antara 0 hingga 100" }, { status: 400 });
     }
 
     const updated = await prisma.quiz.update({
@@ -98,7 +104,7 @@ export async function PUT(
       data: {
         title: String(title).trim(),
         description: description !== undefined ? (description || null) : quiz.description,
-        passingScore: passingScore !== undefined ? Number(passingScore) : quiz.passingScore,
+        passingScore: parsedPassingScore,
         price: parsedPrice,
       },
     });

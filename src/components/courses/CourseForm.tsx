@@ -55,7 +55,7 @@ export default function CourseForm({ categories, initialData }: CourseFormProps)
           categoryId,
           level,
           price: Number(price),
-          thumbnail,
+          thumbnail: thumbnail || null,
           objectives,
           requirements,
           description,

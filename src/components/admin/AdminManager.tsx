@@ -73,6 +73,19 @@ export default function AdminManager({
   const [categoriesList, setCategoriesList] = useState(initialCategories);
   const [purchasesList, setPurchasesList] = useState(initialPurchases);
 
+  useEffect(() => {
+    setUsersList(initialUsers);
+  }, [initialUsers]);
+  useEffect(() => {
+    setCoursesList(initialCourses);
+  }, [initialCourses]);
+  useEffect(() => {
+    setCategoriesList(initialCategories);
+  }, [initialCategories]);
+  useEffect(() => {
+    setPurchasesList(initialPurchases);
+  }, [initialPurchases]);
+
   // User search & filter
   const [userSearch, setUserSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
@@ -96,6 +109,9 @@ export default function AdminManager({
           prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u))
         );
         router.refresh();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || "Gagal mengubah role pengguna.");
       }
     } catch (err) {
       alert("Gagal mengubah role pengguna.");
@@ -143,6 +159,9 @@ export default function AdminManager({
           )
         );
         router.refresh();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || "Gagal memperbarui status kursus.");
       }
     } catch (err) {
       alert("Gagal memperbarui status kursus.");
@@ -163,6 +182,9 @@ export default function AdminManager({
       if (res.ok) {
         setCoursesList((prev) => prev.filter((c) => c.id !== courseId));
         router.refresh();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || "Gagal menghapus kursus.");
       }
     } catch (err) {
       alert("Gagal menghapus kursus.");

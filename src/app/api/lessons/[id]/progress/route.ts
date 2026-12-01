@@ -15,13 +15,19 @@ export async function POST(
     const lessonId = params.id;
     const body = await req.json().catch(() => ({}));
     const isCompleted = body.isCompleted !== undefined ? body.isCompleted : true;
+    if (typeof isCompleted !== "boolean") {
+      return NextResponse.json({ error: "isCompleted harus berupa boolean" }, { status: 400 });
+    }
 
     // Get lesson and section to find courseId
     const lesson = await prisma.lesson.findUnique({
       where: { id: lessonId },
       include: {
         section: {
-          select: { courseId: true },
+          select: {
+            courseId: true,
+            course: { select: { isPublished: true, instructorId: true } },
+          },
         },
       },
     });
@@ -31,6 +37,24 @@ export async function POST(
     }
 
     const courseId = lesson.section.courseId;
+    const isStaffOwner =
+      user.role === "ADMIN" || lesson.section.course.instructorId === user.id;
+    if (!lesson.section.course.isPublished && !isStaffOwner) {
+      return NextResponse.json({ error: "Kursus belum dipublikasikan" }, { status: 403 });
+    }
+
+    const existingEnrollment = await prisma.enrollment.findUnique({
+      where: {
+        userId_courseId: {
+          userId: user.id,
+          courseId,
+        },
+      },
+    });
+
+    if (!existingEnrollment && !isStaffOwner) {
+      return NextResponse.json({ error: "Anda belum terdaftar di kursus ini" }, { status: 403 });
+    }
 
     // Upsert lesson progress
     const progressRecord = await prisma.lessonProgress.upsert({
@@ -72,27 +96,25 @@ export async function POST(
       totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
     const isCourseCompleted = progressPercentage >= 100;
 
-    // Update enrollment progress
-    await prisma.enrollment.upsert({
-      where: {
-        userId_courseId: {
-          userId: user.id,
-          courseId,
+    // Update enrollment progress (jangan hapus isCompleted jika sudah lulus sertifikat)
+    if (existingEnrollment) {
+      const keepCompleted = existingEnrollment.isCompleted || isCourseCompleted;
+      await prisma.enrollment.update({
+        where: {
+          userId_courseId: {
+            userId: user.id,
+            courseId,
+          },
         },
-      },
-      update: {
-        progress: progressPercentage,
-        isCompleted: isCourseCompleted,
-        completedAt: isCourseCompleted ? new Date() : null,
-      },
-      create: {
-        userId: user.id,
-        courseId,
-        progress: progressPercentage,
-        isCompleted: isCourseCompleted,
-        completedAt: isCourseCompleted ? new Date() : null,
-      },
-    });
+        data: {
+          progress: progressPercentage,
+          isCompleted: keepCompleted,
+          completedAt: keepCompleted
+            ? existingEnrollment.completedAt ?? new Date()
+            : null,
+        },
+      });
+    }
 
     // Peraturan Baru: Sertifikat HANYA dikeluarkan melalui Kuis dengan nilai >= 75%
     // Di sini hanya mengembalikan sertifikat jika sudah pernah didapatkan dari kuis sebelumnya.

@@ -34,6 +34,21 @@ export async function POST(
       );
     }
 
+    const isStaffOwner = user.role === "ADMIN" || course.instructorId === user.id;
+    if (!course.isPublished && !isStaffOwner) {
+      return NextResponse.json(
+        { error: "Kursus belum dipublikasikan." },
+        { status: 403 }
+      );
+    }
+
+    if (course.price > 0 && !isStaffOwner) {
+      return NextResponse.json(
+        { error: "Kursus berbayar memerlukan konfirmasi pembayaran." },
+        { status: 402 }
+      );
+    }
+
     // Check if already enrolled
     const existingEnrollment = await prisma.enrollment.findUnique({
       where: {

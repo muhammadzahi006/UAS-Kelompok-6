@@ -65,6 +65,110 @@ const ICON_MAP = {
   results: BarChart3,
 };
 
+// Panel sidebar terpisah di level modul agar tidak remount saat state/rute berubah
+function SidebarPanel({
+  user,
+  portalTitle,
+  items,
+  footerText,
+  isItemActive,
+  onNavigate,
+}: {
+  user: PortalSidebarProps["user"];
+  portalTitle: string;
+  items: SidebarItem[];
+  footerText: string;
+  isItemActive: (item: SidebarItem) => boolean;
+  onNavigate: () => void;
+}) {
+  return (
+    <div className="flex flex-col h-full bg-white border-r border-slate-200 select-none">
+      {/* Top User Profile Header */}
+      <div className="p-5 border-b border-slate-100 flex items-center gap-3.5">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={
+            user.avatar ||
+            `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
+              user.name
+            )}`
+          }
+          alt={user.name}
+          className="w-12 h-12 rounded-full object-cover border-2 border-slate-200 shadow-sm shrink-0 bg-slate-100"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-black text-slate-900 uppercase tracking-wide truncate">
+            {user.name}
+          </p>
+          <span
+            className={`inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+              user.role === "ADMIN"
+                ? "bg-purple-100 text-purple-700"
+                : "bg-amber-100 text-amber-800"
+            }`}
+          >
+            {user.role === "ADMIN" ? (
+              <Shield className="w-3 h-3" />
+            ) : (
+              <GraduationCap className="w-3 h-3" />
+            )}
+            {portalTitle}
+          </span>
+        </div>
+      </div>
+
+      {/* Menu Utama */}
+      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        <div className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          MENU UTAMA
+        </div>
+
+        {items.map((item) => {
+          const IconComponent = ICON_MAP[item.icon];
+          const active = isItemActive(item);
+
+          return (
+            <Link
+              key={item.label}
+              href={item.href}
+              onClick={onNavigate}
+              className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
+                active
+                  ? "bg-emerald-50 text-emerald-800 shadow-sm border border-emerald-200/70"
+                  : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <IconComponent
+                  className={`w-4 h-4 shrink-0 ${
+                    item.iconColor || "text-emerald-600"
+                  }`}
+                />
+                <span className="truncate">{item.label}</span>
+              </div>
+              <ChevronLeft
+                className={`w-4 h-4 shrink-0 transition-transform ${
+                  active
+                    ? "text-emerald-600 -rotate-90"
+                    : "text-slate-400 group-hover:text-slate-600"
+                }`}
+              />
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* Bottom Status Footer */}
+      <div className="p-4 border-t border-slate-200 bg-slate-50/70">
+        <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
+          <span>{footerText}</span>
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Komponen inner yang membaca searchParams — wajib dibungkus Suspense
 function SidebarInner({
   user,
@@ -115,98 +219,18 @@ function SidebarInner({
     return pathname === baseHref || pathname.startsWith(`${baseHref}/`);
   };
 
-  const SidebarContent = () => (
-    <div className="flex flex-col h-full bg-white border-r border-slate-200 select-none">
-      {/* Top User Profile Header */}
-      <div className="p-5 border-b border-slate-100 flex items-center gap-3.5">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={
-            user.avatar ||
-            `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
-              user.name
-            )}`
-          }
-          alt={user.name}
-          className="w-12 h-12 rounded-full object-cover border-2 border-slate-200 shadow-sm shrink-0 bg-slate-100"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-black text-slate-900 uppercase tracking-wide truncate">
-            {user.name}
-          </p>
-          <span
-            className={`inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-              user.role === "ADMIN"
-                ? "bg-purple-100 text-purple-700"
-                : "bg-amber-100 text-amber-800"
-            }`}
-          >
-            {user.role === "ADMIN" ? (
-              <Shield className="w-3 h-3" />
-            ) : (
-              <GraduationCap className="w-3 h-3" />
-            )}
-            {portalTitle}
-          </span>
-        </div>
-      </div>
-
-      {/* Menu Utama */}
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-        <div className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-          MENU UTAMA
-        </div>
-
-        {items.map((item) => {
-          const IconComponent = ICON_MAP[item.icon];
-          const active = isItemActive(item);
-
-          return (
-            <Link
-              key={item.label}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
-                active
-                  ? "bg-emerald-50 text-emerald-800 shadow-sm border border-emerald-200/70"
-                  : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-              }`}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <IconComponent
-                  className={`w-4 h-4 shrink-0 ${
-                    item.iconColor || "text-emerald-600"
-                  }`}
-                />
-                <span className="truncate">{item.label}</span>
-              </div>
-              <ChevronLeft
-                className={`w-4 h-4 shrink-0 transition-transform ${
-                  active
-                    ? "text-emerald-600 -rotate-90"
-                    : "text-slate-400 group-hover:text-slate-600"
-                }`}
-              />
-            </Link>
-          );
-        })}
-      </div>
-
-      {/* Bottom Status Footer */}
-      <div className="p-4 border-t border-slate-200 bg-slate-50/70">
-        <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
-          <span>{footerText}</span>
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-        </div>
-      </div>
-    </div>
-  );
-
   return (
     <>
       {/* Desktop Fixed Left Sidebar */}
       <aside className="hidden lg:block w-64 xl:w-72 shrink-0 sticky top-16 h-[calc(100vh-4rem)]">
-        <SidebarContent />
+        <SidebarPanel
+          user={user}
+          portalTitle={portalTitle}
+          items={items}
+          footerText={footerText}
+          isItemActive={isItemActive}
+          onNavigate={() => setMobileOpen(false)}
+        />
       </aside>
 
       {/* Mobile Sidebar Drawer */}
@@ -224,7 +248,14 @@ function SidebarInner({
             >
               <X className="w-5 h-5" />
             </button>
-            <SidebarContent />
+            <SidebarPanel
+              user={user}
+              portalTitle={portalTitle}
+              items={items}
+              footerText={footerText}
+              isItemActive={isItemActive}
+              onNavigate={() => setMobileOpen(false)}
+            />
           </div>
         </div>
       )}
