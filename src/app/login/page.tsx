@@ -17,39 +17,88 @@ import {
 } from "lucide-react";
 
 // Akun Demo Pengujian yang Terhubung Langsung ke Database Supabase
-const DEMO_ACCOUNTS = [
+const DEMO_ROLES = [
   {
-    role: "ADMIN",
-    label: "Super Admin",
-    email: "admin@eduvibe.id",
-    password: "admin123",
-    desc: "Akses penuh manajemen pengguna & kurikulum",
+    role: "ADMIN" as const,
+    label: "Admin",
     icon: Shield,
-    color: "purple",
     badgeClass: "bg-purple-100 text-purple-700 border-purple-200",
-    btnClass: "hover:border-purple-300 hover:bg-purple-50/50",
+    activeClass: "border-purple-500 bg-purple-50 ring-2 ring-purple-200",
+    accounts: [
+      {
+        name: "Super Administrator",
+        email: "admin@eduvibe.id",
+        password: "admin123",
+      },
+    ],
   },
   {
-    role: "PENGAJAR",
-    label: "Guru / Pengajar",
-    email: "pengajar@eduvibe.id",
-    password: "pengajar123",
-    desc: "Studio pengajar, buat modul & kelola kuis",
+    role: "PENGAJAR" as const,
+    label: "Pengajar",
     icon: Presentation,
-    color: "amber",
     badgeClass: "bg-amber-100 text-amber-800 border-amber-200",
-    btnClass: "hover:border-amber-300 hover:bg-amber-50/50",
+    activeClass: "border-amber-500 bg-amber-50 ring-2 ring-amber-200",
+    accounts: [
+      {
+        name: "Drs. Bambang Sudiro, M.Pd",
+        email: "pengajar@eduvibe.id",
+        password: "pengajar123",
+      },
+      {
+        name: "Nurul Aini, S.Si, M.Mat",
+        email: "pengajar2@eduvibe.id",
+        password: "pengajar123",
+      },
+      {
+        name: "Arief Wibowo, S.Pd, M.Sc",
+        email: "arief.wibowo@eduvibe.id",
+        password: "pengajar123",
+      },
+      {
+        name: "Dr. Dewi Permatasari, M.Pd",
+        email: "dewi.permata@eduvibe.id",
+        password: "pengajar123",
+      },
+      {
+        name: "Dr. Rahmat Hidayat, M.Si",
+        email: "rahmat.hidayat@eduvibe.id",
+        password: "pengajar123",
+      },
+    ],
   },
   {
-    role: "MURID",
-    label: "Siswa (Murid)",
-    email: "murid@eduvibe.id",
-    password: "murid123",
-    desc: "Akses modul, kuis 15 soal & sertifikat",
+    role: "MURID" as const,
+    label: "Murid",
     icon: GraduationCap,
-    color: "blue",
     badgeClass: "bg-blue-100 text-blue-700 border-blue-200",
-    btnClass: "hover:border-blue-300 hover:bg-blue-50/50",
+    activeClass: "border-brand-500 bg-brand-50 ring-2 ring-brand-200",
+    accounts: [
+      {
+        name: "Budi Santoso",
+        email: "murid@eduvibe.id",
+        password: "murid123",
+      },
+      {
+        name: "Dewi Anggraini",
+        email: "murid2@eduvibe.id",
+        password: "murid123",
+      },
+      {
+        name: "Reza Fahlevi",
+        email: "murid3@eduvibe.id",
+        password: "murid123",
+      },
+      {
+        name: "Anisa Rahma",
+        email: "murid4@eduvibe.id",
+        password: "murid123",
+      },
+      {
+        name: "Fajar Nugroho",
+        email: "murid5@eduvibe.id",
+        password: "murid123",
+      },
+    ],
   },
 ];
 
@@ -60,14 +109,22 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [activeQuickRole, setActiveQuickRole] = useState<string | null>(null);
+  const [selectedRole, setSelectedRole] = useState<"ADMIN" | "PENGAJAR" | "MURID">("MURID");
+  const [selectedEmail, setSelectedEmail] = useState<string | null>(null);
 
   const supabase = createClient();
 
-  const handleQuickLogin = (acc: typeof DEMO_ACCOUNTS[0]) => {
+  const activeRoleGroup =
+    DEMO_ROLES.find((r) => r.role === selectedRole) || DEMO_ROLES[2];
+
+  const handleSelectAccount = (
+    role: "ADMIN" | "PENGAJAR" | "MURID",
+    acc: { name: string; email: string; password: string }
+  ) => {
+    setSelectedRole(role);
     setEmail(acc.email);
     setPassword(acc.password);
-    setActiveQuickRole(acc.role);
+    setSelectedEmail(acc.email);
     setErrorMessage("");
   };
 
@@ -127,41 +184,65 @@ function LoginForm() {
         </p>
       </div>
 
-      {/* Quick Demo Script Role Box (Sesuai Permintaan Dosen) */}
+      {/* Quick Demo Script Role Box */}
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-          <Sparkles className="w-4 h-4 text-brand-500" />
-          <span>Login Cepat Pengujian (3 Roles):</span>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+            <Sparkles className="w-4 h-4 text-brand-500" />
+            <span>Login Cepat Pengujian (Semua Akun):</span>
+          </div>
         </div>
         <p className="text-[11px] text-slate-500 leading-relaxed">
-          Klik salah satu tombol peran di bawah untuk mengisi kredensial database otomatis:
+          Pilih role lalu klik akun dummy di bawah untuk mengisi email &amp; sandi otomatis:
         </p>
 
         <div className="grid grid-cols-3 gap-2">
-          {DEMO_ACCOUNTS.map((acc) => {
-            const IconComponent = acc.icon;
-            const isSelected = activeQuickRole === acc.role;
+          {DEMO_ROLES.map((group) => {
+            const IconComponent = group.icon;
+            const isRoleActive = selectedRole === group.role;
 
             return (
               <button
-                key={acc.role}
+                key={group.role}
                 type="button"
-                onClick={() => handleQuickLogin(acc)}
-                className={`p-2.5 rounded-xl border text-center transition-all duration-200 hover:scale-[1.03] active:scale-95 flex flex-col items-center gap-1.5 shadow-sm ${
-                  isSelected
-                    ? "border-brand-500 bg-brand-50 ring-2 ring-brand-300"
-                    : `bg-white border-slate-200 ${acc.btnClass}`
+                onClick={() => handleSelectAccount(group.role, group.accounts[0])}
+                className={`p-2 rounded-xl border text-center transition-all flex flex-col items-center gap-1 shadow-xs ${
+                  isRoleActive
+                    ? group.activeClass
+                    : "bg-white border-slate-200 hover:bg-slate-50"
                 }`}
-                title={acc.desc}
               >
-                <div className={`p-1.5 rounded-lg ${acc.badgeClass}`}>
-                  <IconComponent className="w-4 h-4" />
+                <div className={`p-1.5 rounded-lg ${group.badgeClass}`}>
+                  <IconComponent className="w-3.5 h-3.5" />
                 </div>
                 <span className="text-[11px] font-black text-slate-800 leading-tight">
-                  {acc.label}
+                  {group.label} ({group.accounts.length})
                 </span>
-                <span className="text-[9px] font-mono text-slate-500 uppercase">
-                  {acc.role}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+          {activeRoleGroup.accounts.map((acc) => {
+            const isSelected = selectedEmail === acc.email;
+            return (
+              <button
+                key={acc.email}
+                type="button"
+                onClick={() => handleSelectAccount(activeRoleGroup.role, acc)}
+                className={`w-full text-left px-3 py-2 rounded-xl border text-xs transition-all flex items-center justify-between gap-2 ${
+                  isSelected
+                    ? "bg-white border-brand-500 ring-1 ring-brand-300 shadow-xs"
+                    : "bg-white/80 border-slate-200 hover:border-slate-300 hover:bg-white"
+                }`}
+              >
+                <div className="min-w-0">
+                  <p className="font-bold text-slate-900 truncate">{acc.name}</p>
+                  <p className="text-[11px] font-mono text-slate-500 truncate">{acc.email}</p>
+                </div>
+                <span className="text-[10px] font-bold text-brand-600 shrink-0">
+                  {isSelected ? "Terpilih ✓" : "Pilih"}
                 </span>
               </button>
             );
@@ -190,7 +271,7 @@ function LoginForm() {
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
-                setActiveQuickRole(null);
+                setSelectedEmail(null);
               }}
               placeholder="nama@eduvibe.id"
               className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all"
@@ -210,7 +291,7 @@ function LoginForm() {
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
-                setActiveQuickRole(null);
+                setSelectedEmail(null);
               }}
               placeholder="••••••••"
               className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all font-mono"
