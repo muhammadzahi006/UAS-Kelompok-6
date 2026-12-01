@@ -19,6 +19,7 @@ import {
   Download,
 } from "lucide-react";
 import { formatDuration } from "@/lib/utils";
+import LoadingOverlay from "@/components/ui/LoadingOverlay";
 
 function getYouTubeEmbedUrl(url: string): string | null {
   try {
@@ -145,6 +146,11 @@ export default function CoursePlayer({
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-900 text-white">
+      <LoadingOverlay
+        show={isUpdating}
+        title="Menyimpan progres belajar..."
+        subtitle="Sedang memperbarui status materi ke database."
+      />
       {/* Top Learning Bar */}
       <header className="h-14 bg-slate-950 border-b border-slate-800 px-4 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">

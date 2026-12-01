@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { formatRupiah } from "@/lib/utils";
+import LoadingOverlay from "@/components/ui/LoadingOverlay";
 
 interface AdminManagerProps {
   stats: {
@@ -107,9 +108,11 @@ export default function AdminManager({
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryDesc, setNewCategoryDesc] = useState("");
   const [isSubmittingCat, setIsSubmittingCat] = useState(false);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   // Handle role change
   const handleRoleChange = async (userId: string, newRole: string) => {
+    setActionLoading("Mengubah role pengguna...");
     try {
       const res = await fetch("/api/admin/users", {
         method: "PATCH",
@@ -128,6 +131,8 @@ export default function AdminManager({
       }
     } catch (err) {
       alert("Gagal mengubah role pengguna.");
+    } finally {
+      setActionLoading(null);
     }
   };
 
@@ -137,6 +142,7 @@ export default function AdminManager({
       return;
     }
 
+    setActionLoading("Menghapus pengguna...");
     try {
       const res = await fetch("/api/admin/users", {
         method: "DELETE",
@@ -153,11 +159,14 @@ export default function AdminManager({
       }
     } catch {
       alert("Gagal menghapus pengguna.");
+    } finally {
+      setActionLoading(null);
     }
   };
 
   // Handle course publish toggle
   const handleToggleCoursePublish = async (courseId: string, currentStatus: boolean) => {
+    setActionLoading("Memperbarui status kursus...");
     try {
       const res = await fetch(`/api/courses/${courseId}`, {
         method: "PUT",
@@ -178,6 +187,8 @@ export default function AdminManager({
       }
     } catch (err) {
       alert("Gagal memperbarui status kursus.");
+    } finally {
+      setActionLoading(null);
     }
   };
 
@@ -187,6 +198,7 @@ export default function AdminManager({
       return;
     }
 
+    setActionLoading("Menghapus kursus...");
     try {
       const res = await fetch(`/api/courses/${courseId}`, {
         method: "DELETE",
@@ -201,6 +213,8 @@ export default function AdminManager({
       }
     } catch (err) {
       alert("Gagal menghapus kursus.");
+    } finally {
+      setActionLoading(null);
     }
   };
 
@@ -321,6 +335,11 @@ export default function AdminManager({
 
   return (
     <div className="space-y-8">
+      <LoadingOverlay
+        show={Boolean(actionLoading) || isSubmittingCat}
+        title={actionLoading || "Menyimpan kategori..."}
+        subtitle="Mohon tunggu sebentar, sedang memperbarui data di server."
+      />
       {/* Overview: Dashboard Admin */}
       {activeTab === "overview" && (
         <div className="space-y-8">

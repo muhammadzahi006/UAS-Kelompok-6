@@ -15,6 +15,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { formatDuration } from "@/lib/utils";
+import LoadingOverlay from "@/components/ui/LoadingOverlay";
 
 interface Lesson {
   id: string;
@@ -288,6 +289,25 @@ export default function CurriculumBuilder({ course }: CurriculumBuilderProps) {
 
   return (
     <div className="space-y-8">
+      <LoadingOverlay
+        show={
+          isPublishing ||
+          isSubmittingSection ||
+          isUpdatingSection ||
+          isSubmittingLesson ||
+          isDeleting
+        }
+        title={
+          isPublishing
+            ? "Memperbarui status kursus..."
+            : isDeleting
+            ? "Menghapus item..."
+            : isSubmittingLesson
+            ? "Menyimpan pelajaran..."
+            : "Menyimpan modul..."
+        }
+        subtitle="Mohon tunggu sebentar, sedang memperbarui kurikulum."
+      />
       {/* Top Header Card */}
       <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div>

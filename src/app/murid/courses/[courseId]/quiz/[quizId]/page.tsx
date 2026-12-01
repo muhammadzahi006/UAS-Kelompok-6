@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { formatRupiah } from "@/lib/utils";
 import { loadMidtransSnap } from "@/lib/loadMidtransSnap";
+import LoadingOverlay from "@/components/ui/LoadingOverlay";
 
 interface Option {
   id: string;
@@ -336,6 +337,11 @@ export default function QuizPage({
 
     return (
       <div className="min-h-screen bg-slate-50 py-12 px-4 flex items-center justify-center">
+        <LoadingOverlay
+          show={paying}
+          title="Memproses pembayaran kuis..."
+          subtitle="Mohon tunggu sebentar, sedang menghubungi server."
+        />
         <div className="max-w-lg w-full bg-white rounded-3xl border border-slate-200 shadow-sm p-8 space-y-6">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
@@ -628,6 +634,11 @@ export default function QuizPage({
 
   return (
     <div className="min-h-screen bg-slate-50 py-10">
+      <LoadingOverlay
+        show={submitting}
+        title="Mengirim & menilai jawaban kuis..."
+        subtitle="Mohon tunggu sebentar, sistem sedang menghitung nilai Anda."
+      />
       <div className="max-w-3xl mx-auto px-4 space-y-6">
         {/* Header */}
         <div className="flex items-center gap-3">
