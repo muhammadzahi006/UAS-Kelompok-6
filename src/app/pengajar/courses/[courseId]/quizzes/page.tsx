@@ -89,9 +89,18 @@ export default function PengajarQuizPage() {
 
   const fetchQuizzes = useCallback(async () => {
     try {
-      const res = await fetch(`/api/courses/${courseId}/quizzes`);
+      const res = await fetch(`/api/courses/${courseId}/quizzes`, { cache: "no-store" });
       const data = await res.json();
-      setQuizzes(Array.isArray(data) ? data : []);
+      if (Array.isArray(data)) {
+        setQuizzes((prev) =>
+          data.map((item: Quiz) => {
+            const existing = prev.find((p) => p.id === item.id);
+            return existing?.questions ? { ...item, questions: existing.questions } : item;
+          })
+        );
+      } else {
+        setQuizzes([]);
+      }
     } catch {
       setError("Gagal memuat daftar kuis");
     } finally {
@@ -244,8 +253,8 @@ export default function PengajarQuizPage() {
         isEditing ? "Pertanyaan berhasil diperbarui!" : "Pertanyaan berhasil ditambahkan!"
       );
       resetQForm();
-      await fetchQuizDetail(quizId);
       await fetchQuizzes();
+      await fetchQuizDetail(quizId);
       setTimeout(() => setSuccess(""), 3000);
     } catch {
       setError("Terjadi kesalahan");
@@ -265,8 +274,8 @@ export default function PengajarQuizPage() {
         return;
       }
       setSuccess("Soal berhasil dihapus!");
-      await fetchQuizDetail(quizId);
       await fetchQuizzes();
+      await fetchQuizDetail(quizId);
       setTimeout(() => setSuccess(""), 3000);
     } catch {
       setError("Gagal menghapus soal");
