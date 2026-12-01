@@ -37,14 +37,16 @@ export default async function PengajarDashboardPage({
 
   const activeTab = searchParams?.tab || "overview";
 
-  // Fetch courses, enrollments, and quiz attempts owned by this instructor
+  // Fetch data sesuai tab aktif agar query database lebih ringan dan cepat
   const [courses, enrollments, quizAttempts] = await Promise.all([
     prisma.course.findMany({
       where: { instructorId: user.id },
       include: {
         category: { select: { name: true } },
         sections: {
-          include: { lessons: true },
+          select: {
+            _count: { select: { lessons: true } },
+          },
         },
         _count: {
           select: { enrollments: true, reviews: true },
@@ -52,29 +54,33 @@ export default async function PengajarDashboardPage({
       },
       orderBy: { createdAt: "desc" },
     }),
-    prisma.enrollment.findMany({
-      where: { course: { instructorId: user.id } },
-      include: {
-        user: { select: { id: true, name: true, email: true, avatar: true } },
-        course: { select: { id: true, title: true } },
-      },
-      orderBy: { enrolledAt: "desc" },
-    }),
-    prisma.quizAttempt.findMany({
-      where: { quiz: { course: { instructorId: user.id } } },
-      include: {
-        user: { select: { id: true, name: true, email: true, avatar: true } },
-        quiz: {
-          select: {
-            id: true,
-            title: true,
-            passingScore: true,
+    activeTab === "students"
+      ? prisma.enrollment.findMany({
+          where: { course: { instructorId: user.id } },
+          include: {
+            user: { select: { id: true, name: true, email: true, avatar: true } },
             course: { select: { id: true, title: true } },
           },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    }),
+          orderBy: { enrolledAt: "desc" },
+        })
+      : Promise.resolve([]),
+    activeTab === "results"
+      ? prisma.quizAttempt.findMany({
+          where: { quiz: { course: { instructorId: user.id } } },
+          include: {
+            user: { select: { id: true, name: true, email: true, avatar: true } },
+            quiz: {
+              select: {
+                id: true,
+                title: true,
+                passingScore: true,
+                course: { select: { id: true, title: true } },
+              },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+        })
+      : Promise.resolve([]),
   ]);
 
   const totalCourses = courses.length;
@@ -375,7 +381,10 @@ export default async function PengajarDashboardPage({
           {courses.length > 0 ? (
             <div className="space-y-4">
               {courses.map((course) => {
-                const totalLessons = course.sections.flatMap((s) => s.lessons).length;
+                const totalLessons = course.sections.reduce(
+                  (sum, s) => sum + s._count.lessons,
+                  0
+                );
 
                 return (
                   <div

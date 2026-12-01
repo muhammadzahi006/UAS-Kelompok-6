@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/browser";
 
@@ -19,17 +19,27 @@ export const useAuth = () => useContext(AuthContext);
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const lastFetchedAuthIdRef = useRef<string | null>(null);
   const supabase = createClient();
 
   const loadProfile = useCallback(async (session: Session | null) => {
     if (!session) {
+      lastFetchedAuthIdRef.current = null;
       setUser(null);
       setLoading(false);
       return;
     }
+    if (lastFetchedAuthIdRef.current === session.user.id) {
+      setLoading(false);
+      return;
+    }
+    lastFetchedAuthIdRef.current = session.user.id;
     const response = await fetch("/api/auth/profile", { cache: "no-store" });
     if (response.ok) setUser((await response.json()).user as AppUser);
-    else setUser(null);
+    else {
+      lastFetchedAuthIdRef.current = null;
+      setUser(null);
+    }
     setLoading(false);
   }, []);
 

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { Role } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { createClient } from "@/lib/supabase/server";
@@ -12,6 +13,7 @@ export async function syncProfile(authUser: {
 
   const existing = await prisma.user.findUnique({ where: { email: authUser.email } });
   if (existing) {
+    if (existing.authUserId === authUser.id) return existing;
     if (existing.authUserId && existing.authUserId !== authUser.id) return null;
     return prisma.user.update({
       where: { id: existing.id },
@@ -37,9 +39,10 @@ export async function syncProfile(authUser: {
   });
 }
 
-export async function getCurrentUser() {
+// Deduplikasi per-request agar Layout & Page tidak memanggil Supabase Auth + DB berulang kali
+export const getCurrentUser = cache(async () => {
   const supabase = createClient();
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user?.email) return null;
   return syncProfile(data.user);
-}
+});
