@@ -2,7 +2,7 @@
 
 import { useState, Suspense } from "react";
 import { createClient } from "@/lib/supabase/browser";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import EduvibeLogo from "@/components/layout/EduvibeLogo";
 import {
@@ -54,9 +54,7 @@ const DEMO_ACCOUNTS = [
 ];
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -101,15 +99,15 @@ function LoginForm() {
         else if (role === "PENGAJAR") targetUrl = "/pengajar/dashboard";
         else targetUrl = "/murid/dashboard";
       }
-      router.push(targetUrl || "/");
-      router.refresh();
+      // Gunakan navigasi langsung agar cookie sesi baru terbaca middleware & tidak bentrok dengan router cache
+      window.location.assign(targetUrl || "/");
+      return;
     } catch (err) {
       setErrorMessage(
         err instanceof Error
           ? err.message
           : "Gagal masuk. Periksa email dan password akun Anda."
       );
-    } finally {
       setIsLoading(false);
     }
   };

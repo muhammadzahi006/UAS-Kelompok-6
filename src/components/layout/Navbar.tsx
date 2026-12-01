@@ -47,6 +47,7 @@ export default function Navbar() {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
+      window.dispatchEvent(new Event("eduvibe:navigation-start"));
       router.push(`/courses?q=${encodeURIComponent(searchQuery.trim())}`);
     }
   };

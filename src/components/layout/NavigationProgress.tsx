@@ -114,12 +114,18 @@ function NavigationProgressInner() {
       }
     };
 
+    const handleNavigationStart = () => {
+      startNavigation();
+    };
+
     document.addEventListener("click", handleClick, true);
     window.addEventListener("popstate", handlePopState);
+    window.addEventListener("eduvibe:navigation-start", handleNavigationStart);
 
     return () => {
       document.removeEventListener("click", handleClick, true);
       window.removeEventListener("popstate", handlePopState);
+      window.removeEventListener("eduvibe:navigation-start", handleNavigationStart);
       clearTimers();
     };
   }, [startNavigation, clearTimers]);
