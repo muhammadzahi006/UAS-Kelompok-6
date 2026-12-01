@@ -20,6 +20,30 @@ import {
 } from "lucide-react";
 import { formatDuration } from "@/lib/utils";
 
+function getYouTubeEmbedUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.replace(/^www\./, "");
+    let videoId = "";
+
+    if (host === "youtu.be") {
+      videoId = parsed.pathname.slice(1).split("/")[0];
+    } else if (host === "youtube.com" || host === "m.youtube.com") {
+      if (parsed.pathname.startsWith("/watch")) {
+        videoId = parsed.searchParams.get("v") || "";
+      } else if (parsed.pathname.startsWith("/embed/")) {
+        videoId = parsed.pathname.split("/embed/")[1]?.split("/")[0] || "";
+      } else if (parsed.pathname.startsWith("/shorts/")) {
+        videoId = parsed.pathname.split("/shorts/")[1]?.split("/")[0] || "";
+      }
+    }
+
+    return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
+  } catch {
+    return null;
+  }
+}
+
 interface Lesson {
   id: string;
   title: string;
@@ -204,17 +228,31 @@ export default function CoursePlayer({
               </p>
             </div>
 
-            {/* Video Pelajaran (jika ada) */}
-            {activeLesson?.videoUrl && (
-              <div className="bg-black border border-slate-800 rounded-3xl overflow-hidden shadow-xl aspect-video">
-                <video
-                  key={activeLesson.id}
-                  src={activeLesson.videoUrl}
-                  controls
-                  className="w-full h-full object-contain"
-                />
-              </div>
-            )}
+            {/* Video Pelajaran (YouTube Embed atau Video Langsung) */}
+            {activeLesson?.videoUrl && (() => {
+              const youtubeEmbed = getYouTubeEmbedUrl(activeLesson.videoUrl);
+              return (
+                <div className="bg-black border border-slate-800 rounded-3xl overflow-hidden shadow-xl aspect-video">
+                  {youtubeEmbed ? (
+                    <iframe
+                      key={activeLesson.id}
+                      src={youtubeEmbed}
+                      title={activeLesson.title}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      className="w-full h-full border-0"
+                    />
+                  ) : (
+                    <video
+                      key={activeLesson.id}
+                      src={activeLesson.videoUrl}
+                      controls
+                      className="w-full h-full object-contain"
+                    />
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Konten Tertulis Modul Pelajaran */}
             <article className="bg-slate-950 border border-slate-800 rounded-3xl p-6 sm:p-10 shadow-xl space-y-6 text-slate-200 leading-relaxed text-sm sm:text-base">

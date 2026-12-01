@@ -15,7 +15,6 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { formatDuration } from "@/lib/utils";
-import R2FileUploader from "@/components/upload/R2FileUploader";
 
 interface Lesson {
   id: string;
@@ -552,7 +551,7 @@ export default function CurriculumBuilder({ course }: CurriculumBuilderProps) {
                   : "Tambah Pelajaran Video Baru"}
               </h3>
               <p className="text-xs text-slate-500 mt-1">
-                Video materi akan di-streaming dengan latensi rendah melalui Cloudflare R2.
+                Upload video pembelajaran ke YouTube terlebih dahulu (Public/Unlisted), lalu tempelkan link-nya di bawah ini.
               </p>
             </div>
 
@@ -584,14 +583,22 @@ export default function CurriculumBuilder({ course }: CurriculumBuilderProps) {
                 />
               </div>
 
-              {/* Cloudflare R2 Video Upload */}
-              <R2FileUploader
-                label="Unggah Video Pelajaran (Cloudflare R2)"
-                accept="video/*"
-                currentValue={lessonVideoUrl}
-                onUploadSuccess={(url) => setLessonVideoUrl(url)}
-                helperText="Format didukung: MP4, WebM. Disimpan langsung di Cloudflare R2 Bucket."
-              />
+              {/* Link Video YouTube */}
+              <div>
+                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">
+                  Link Video YouTube (Opsional)
+                </label>
+                <input
+                  type="url"
+                  value={lessonVideoUrl}
+                  onChange={(e) => setLessonVideoUrl(e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=... atau https://youtu.be/..."
+                  className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white"
+                />
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Mendukung link YouTube biasa, youtu.be, atau YouTube Shorts.
+                </p>
+              </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
