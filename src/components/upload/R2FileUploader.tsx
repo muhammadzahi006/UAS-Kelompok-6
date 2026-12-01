@@ -30,6 +30,37 @@ export default function R2FileUploader({
     setUploadError("");
 
     try {
+      // File > 4 MB (seperti video) upload langsung ke R2 via Presigned URL agar tidak terkena limit 4.5 MB Vercel
+      if (file.size > 4 * 1024 * 1024) {
+        const presignRes = await fetch("/api/upload", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fileName: file.name,
+            fileType: file.type || "application/octet-stream",
+          }),
+        });
+        const presignData = await presignRes.json().catch(() => ({}));
+        if (!presignRes.ok) {
+          throw new Error(presignData.error || "Gagal membuat URL upload R2.");
+        }
+
+        if (!presignData.isMock) {
+          const putRes = await fetch(presignData.uploadUrl, {
+            method: "PUT",
+            headers: { "Content-Type": file.type || "application/octet-stream" },
+            body: file,
+          });
+          if (!putRes.ok) {
+            throw new Error(`Upload langsung ke R2 gagal (HTTP ${putRes.status}).`);
+          }
+        }
+
+        setPreviewUrl(presignData.fileUrl);
+        onUploadSuccess(presignData.fileUrl);
+        return;
+      }
+
       const formData = new FormData();
       formData.append("file", file);
 
@@ -38,11 +69,11 @@ export default function R2FileUploader({
         body: formData,
       });
 
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error("Gagal mengupload file ke Cloudflare R2.");
+        throw new Error(data.error || `Gagal mengupload file ke Cloudflare R2 (${res.status}).`);
       }
 
-      const data = await res.json();
       setPreviewUrl(data.url);
       onUploadSuccess(data.url);
     } catch (err: any) {
