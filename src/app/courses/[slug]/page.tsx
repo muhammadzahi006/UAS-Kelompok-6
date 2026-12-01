@@ -157,9 +157,16 @@ export default async function CourseDetailPage({ params }: CourseDetailPageProps
 
                 <div className="flex items-center gap-1.5 text-amber-400">
                   <Star className="w-4 h-4 fill-amber-400" />
-                  <span className="font-bold text-white">4.9</span>
+                  <span className="font-bold text-white">
+                    {course.reviews.length > 0
+                      ? (
+                          course.reviews.reduce((sum, r) => sum + r.rating, 0) /
+                          course.reviews.length
+                        ).toFixed(1)
+                      : "0.0"}
+                  </span>
                   <span className="text-slate-400">
-                    ({course.reviews.length || 24} ulasan)
+                    ({course.reviews.length} ulasan)
                   </span>
                 </div>
 
@@ -310,9 +317,16 @@ export default async function CourseDetailPage({ params }: CourseDetailPageProps
                 <h2 className="text-xl font-bold text-slate-900">Ulasan & Rating Siswa</h2>
                 <div className="flex items-center gap-1.5 text-amber-500">
                   <Star className="w-5 h-5 fill-amber-400" />
-                  <span className="text-lg font-black text-slate-900">4.9</span>
+                  <span className="text-lg font-black text-slate-900">
+                    {course.reviews.length > 0
+                      ? (
+                          course.reviews.reduce((sum, r) => sum + r.rating, 0) /
+                          course.reviews.length
+                        ).toFixed(1)
+                      : "0.0"}
+                  </span>
                   <span className="text-xs text-slate-400">
-                    ({course.reviews.length || 24} ulasan)
+                    ({course.reviews.length} ulasan)
                   </span>
                 </div>
               </div>

@@ -92,6 +92,17 @@ export default function AdminManager({
   const [userSearch, setUserSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
 
+  // Pagination states
+  const ADMIN_PAGE_SIZE = 8;
+  const [usersPage, setUsersPage] = useState(1);
+  const [coursesPage, setCoursesPage] = useState(1);
+  const [coursePurchasesPage, setCoursePurchasesPage] = useState(1);
+  const [quizPurchasesPage, setQuizPurchasesPage] = useState(1);
+
+  useEffect(() => {
+    setUsersPage(1);
+  }, [userSearch, roleFilter]);
+
   // Category modal
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryDesc, setNewCategoryDesc] = useState("");
@@ -256,6 +267,57 @@ export default function AdminManager({
     const matchRole = roleFilter === "ALL" || u.role === roleFilter;
     return matchQuery && matchRole;
   });
+
+  const pagedUsers = filteredUsers.slice(
+    (usersPage - 1) * ADMIN_PAGE_SIZE,
+    usersPage * ADMIN_PAGE_SIZE
+  );
+  const pagedCourses = coursesList.slice(
+    (coursesPage - 1) * ADMIN_PAGE_SIZE,
+    coursesPage * ADMIN_PAGE_SIZE
+  );
+  const pagedCoursePurchases = initialCoursePurchases.slice(
+    (coursePurchasesPage - 1) * ADMIN_PAGE_SIZE,
+    coursePurchasesPage * ADMIN_PAGE_SIZE
+  );
+  const pagedQuizPurchases = purchasesList.slice(
+    (quizPurchasesPage - 1) * ADMIN_PAGE_SIZE,
+    quizPurchasesPage * ADMIN_PAGE_SIZE
+  );
+
+  const renderPagination = (
+    totalItems: number,
+    currentPage: number,
+    onPageChange: (page: number) => void
+  ) => {
+    const totalPages = Math.ceil(totalItems / ADMIN_PAGE_SIZE);
+    if (totalPages <= 1) return null;
+    return (
+      <div className="flex items-center justify-between pt-4 border-t border-slate-100 text-xs">
+        <span className="text-slate-500">
+          Halaman <strong>{currentPage}</strong> dari <strong>{totalPages}</strong> ({totalItems} data)
+        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={currentPage <= 1}
+            onClick={() => onPageChange(currentPage - 1)}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+          >
+            ← Sebelumnya
+          </button>
+          <button
+            type="button"
+            disabled={currentPage >= totalPages}
+            onClick={() => onPageChange(currentPage + 1)}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+          >
+            Berikutnya →
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-8">
@@ -434,7 +496,7 @@ export default function AdminManager({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredUsers.map((u) => (
+                {pagedUsers.map((u) => (
                   <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3 px-4 flex items-center gap-2.5">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -497,6 +559,7 @@ export default function AdminManager({
               </tbody>
             </table>
           </div>
+          {renderPagination(filteredUsers.length, usersPage, setUsersPage)}
         </div>
       )}
 
@@ -508,7 +571,7 @@ export default function AdminManager({
           </h3>
 
           <div className="divide-y divide-slate-100">
-            {coursesList.map((course) => (
+            {pagedCourses.map((course) => (
               <div
                 key={course.id}
                 className="py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
@@ -581,6 +644,7 @@ export default function AdminManager({
               </div>
             ))}
           </div>
+          {renderPagination(coursesList.length, coursesPage, setCoursesPage)}
         </div>
       )}
 
@@ -694,7 +758,7 @@ export default function AdminManager({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
-                    {initialCoursePurchases.map((cp) => (
+                    {pagedCoursePurchases.map((cp) => (
                       <tr key={cp.id} className="hover:bg-slate-50/70">
                         <td className="py-3 px-4">
                           <div className="font-bold text-slate-900">{cp.user?.name}</div>
@@ -741,6 +805,11 @@ export default function AdminManager({
                 </table>
               </div>
             )}
+            {renderPagination(
+              initialCoursePurchases.length,
+              coursePurchasesPage,
+              setCoursePurchasesPage
+            )}
           </div>
 
           {/* Pembayaran Kuis */}
@@ -772,7 +841,7 @@ export default function AdminManager({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
-                  {purchasesList.map((p) => (
+                  {pagedQuizPurchases.map((p) => (
                     <tr key={p.id} className="hover:bg-slate-50/70">
                       <td className="py-3 px-4">
                         <div className="font-bold text-slate-900">{p.user?.name}</div>
@@ -830,6 +899,7 @@ export default function AdminManager({
               </table>
             </div>
           )}
+          {renderPagination(purchasesList.length, quizPurchasesPage, setQuizPurchasesPage)}
           </div>
         </div>
       )}

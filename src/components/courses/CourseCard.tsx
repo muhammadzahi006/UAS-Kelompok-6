@@ -24,13 +24,20 @@ interface CourseCardProps {
       enrollments?: number;
       reviews?: number;
     };
+    reviews?: { rating: number }[];
     avgRating?: number;
   };
 }
 
 export default function CourseCard({ course }: CourseCardProps) {
-  const rating = course.avgRating || 4.9;
-  const reviewCount = course._count?.reviews || 28;
+  const reviewCount = course._count?.reviews ?? course.reviews?.length ?? 0;
+  const computedAvg =
+    typeof course.avgRating === "number"
+      ? course.avgRating
+      : course.reviews && course.reviews.length > 0
+      ? course.reviews.reduce((sum, r) => sum + r.rating, 0) / course.reviews.length
+      : 0;
+  const rating = reviewCount > 0 ? computedAvg.toFixed(1) : "0.0";
 
   const levelLabels: Record<string, string> = {
     BEGINNER: "Kelas 10",

@@ -11,12 +11,16 @@ interface CoursesPageProps {
     category?: string;
     level?: string;
     price?: string;
+    page?: string;
   };
 }
+
+const PAGE_SIZE = 6;
 
 async function getCourses(searchParams: CoursesPageProps["searchParams"]) {
   try {
     const where: any = { isPublished: true };
+    const currentPage = Math.max(1, Number(searchParams.page) || 1);
 
     if (searchParams.q) {
       where.OR = [
@@ -40,20 +44,26 @@ async function getCourses(searchParams: CoursesPageProps["searchParams"]) {
       where.price = { gt: 0 };
     }
 
-    const courses = await prisma.course.findMany({
-      where,
-      include: {
-        instructor: { select: { name: true, avatar: true } },
-        category: { select: { name: true, slug: true } },
-        _count: { select: { sections: true, enrollments: true, reviews: true } },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    const [totalCount, courses] = await Promise.all([
+      prisma.course.count({ where }),
+      prisma.course.findMany({
+        where,
+        skip: (currentPage - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
+        include: {
+          instructor: { select: { name: true, avatar: true } },
+          category: { select: { name: true, slug: true } },
+          reviews: { select: { rating: true } },
+          _count: { select: { sections: true, enrollments: true, reviews: true } },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+    ]);
 
-    return courses;
+    return { courses, totalCount, currentPage };
   } catch (error) {
     console.error("Error fetching courses:", error);
-    return [];
+    return { courses: [], totalCount: 0, currentPage: 1 };
   }
 }
 
@@ -79,10 +89,11 @@ export default async function CoursesCatalogPage({ searchParams }: CoursesPagePr
     redirect("/pengajar/dashboard");
   }
 
-  const [courses, categories] = await Promise.all([
+  const [{ courses, totalCount, currentPage }, categories] = await Promise.all([
     getCourses(searchParams),
     getCategories(),
   ]);
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   const activeCategory = searchParams.category || "";
   const activeLevel = searchParams.level || "ALL";
@@ -178,16 +189,78 @@ export default async function CoursesCatalogPage({ searchParams }: CoursesPagePr
         {/* Results Info */}
         <div className="flex items-center justify-between mb-6">
           <p className="text-sm font-medium text-slate-600">
-            Menampilkan <strong className="text-slate-900">{courses.length}</strong> kursus yang tersedia
+            Menampilkan <strong className="text-slate-900">{courses.length}</strong> dari{" "}
+            <strong className="text-slate-900">{totalCount}</strong> kursus yang tersedia
           </p>
+          {totalPages > 1 && (
+            <span className="text-xs font-semibold text-slate-500">
+              Halaman {currentPage} dari {totalPages}
+            </span>
+          )}
         </div>
 
         {/* Course Grid */}
         {courses.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {courses.map((course: any) => (
-              <CourseCard key={course.id} course={course} />
-            ))}
+          <div className="space-y-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {courses.map((course: any) => (
+                <CourseCard key={course.id} course={course} />
+              ))}
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-center gap-2 pt-2">
+                {currentPage > 1 && (
+                  <Link
+                    href={`/courses?${new URLSearchParams({
+                      ...(query ? { q: query } : {}),
+                      ...(activeCategory ? { category: activeCategory } : {}),
+                      ...(activeLevel !== "ALL" ? { level: activeLevel } : {}),
+                      ...(activePrice !== "all" ? { price: activePrice } : {}),
+                      page: String(currentPage - 1),
+                    }).toString()}`}
+                    className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    ← Sebelumnya
+                  </Link>
+                )}
+
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                  <Link
+                    key={p}
+                    href={`/courses?${new URLSearchParams({
+                      ...(query ? { q: query } : {}),
+                      ...(activeCategory ? { category: activeCategory } : {}),
+                      ...(activeLevel !== "ALL" ? { level: activeLevel } : {}),
+                      ...(activePrice !== "all" ? { price: activePrice } : {}),
+                      page: String(p),
+                    }).toString()}`}
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold transition-colors ${
+                      p === currentPage
+                        ? "bg-brand-500 text-white shadow-sm"
+                        : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {p}
+                  </Link>
+                ))}
+
+                {currentPage < totalPages && (
+                  <Link
+                    href={`/courses?${new URLSearchParams({
+                      ...(query ? { q: query } : {}),
+                      ...(activeCategory ? { category: activeCategory } : {}),
+                      ...(activeLevel !== "ALL" ? { level: activeLevel } : {}),
+                      ...(activePrice !== "all" ? { price: activePrice } : {}),
+                      page: String(currentPage + 1),
+                    }).toString()}`}
+                    className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    Berikutnya →
+                  </Link>
+                )}
+              </div>
+            )}
           </div>
         ) : (
           <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center max-w-lg mx-auto">

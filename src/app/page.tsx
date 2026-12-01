@@ -31,6 +31,9 @@ async function getFeaturedCourses() {
         category: {
           select: { name: true, slug: true },
         },
+        reviews: {
+          select: { rating: true },
+        },
         _count: {
           select: {
             enrollments: true,
