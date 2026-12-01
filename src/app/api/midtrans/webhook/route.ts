@@ -46,15 +46,21 @@ export async function POST(req: NextRequest) {
         paymentType,
       });
     } else if (
-      (transactionStatus === "deny" ||
-        transactionStatus === "cancel" ||
-        transactionStatus === "expire") &&
-      itemType === "QUIZ"
+      transactionStatus === "deny" ||
+      transactionStatus === "cancel" ||
+      transactionStatus === "expire"
     ) {
-      await prisma.quizPurchase.updateMany({
-        where: { userId, quizId: itemId, status: "PENDING" },
-        data: { status: "REJECTED" },
-      });
+      if (itemType === "QUIZ") {
+        await prisma.quizPurchase.updateMany({
+          where: { userId, quizId: itemId, status: "PENDING" },
+          data: { status: "REJECTED" },
+        });
+      } else if (itemType === "COURSE") {
+        await prisma.coursePurchase.updateMany({
+          where: { userId, courseId: itemId, status: "PENDING" },
+          data: { status: "REJECTED" },
+        });
+      }
     }
 
     return NextResponse.json({ received: true });

@@ -49,15 +49,21 @@ export async function POST(req: NextRequest) {
     if (!isMidtransSuccessStatus(tx.transaction_status, tx.fraud_status)) {
       const normalized = tx.transaction_status.toUpperCase();
       if (
-        (tx.transaction_status === "cancel" ||
-          tx.transaction_status === "expire" ||
-          tx.transaction_status === "deny") &&
-        itemType === "QUIZ"
+        tx.transaction_status === "cancel" ||
+        tx.transaction_status === "expire" ||
+        tx.transaction_status === "deny"
       ) {
-        await prisma.quizPurchase.updateMany({
-          where: { userId: user.id, quizId: itemId, status: "PENDING" },
-          data: { status: "REJECTED" },
-        });
+        if (itemType === "QUIZ") {
+          await prisma.quizPurchase.updateMany({
+            where: { userId: user.id, quizId: itemId, status: "PENDING" },
+            data: { status: "REJECTED" },
+          });
+        } else if (itemType === "COURSE") {
+          await prisma.coursePurchase.updateMany({
+            where: { userId: user.id, courseId: itemId, status: "PENDING" },
+            data: { status: "REJECTED" },
+          });
+        }
       }
 
       const messageMap: Record<string, string> = {

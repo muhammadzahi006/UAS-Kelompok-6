@@ -25,6 +25,7 @@ export default async function AdminDashboardPage() {
     courses,
     categories,
     quizPurchases,
+    coursePurchases,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { role: Role.PENGAJAR } }),
@@ -79,6 +80,19 @@ export default async function AdminDashboardPage() {
       },
       orderBy: { createdAt: "desc" },
     }),
+    prisma.coursePurchase.findMany({
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+        course: {
+          select: {
+            id: true,
+            title: true,
+            instructor: { select: { name: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
   ]);
 
   const stats = {
@@ -114,6 +128,7 @@ export default async function AdminDashboardPage() {
           courses={courses}
           categories={categories}
           quizPurchases={quizPurchases}
+          coursePurchases={coursePurchases}
         />
       </div>
     </div>

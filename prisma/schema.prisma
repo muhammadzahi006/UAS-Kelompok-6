@@ -38,6 +38,7 @@ model User {
   certificates      Certificate[]
   quizAttempts      QuizAttempt[]
   quizPurchases     QuizPurchase[]
+  coursePurchases   CoursePurchase[]
   pushSubscriptions PushSubscription[]
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
@@ -73,6 +74,7 @@ model Course {
   sections     Section[]
   quizzes      Quiz[]
   enrollments  Enrollment[]
+  purchases    CoursePurchase[]
   reviews      Review[]
   certificates Certificate[]
   createdAt    DateTime      @default(now())
@@ -143,6 +145,24 @@ model QuizPurchase {
   updatedAt     DateTime      @updatedAt
 
   @@unique([userId, quizId])
+}
+
+model CoursePurchase {
+  id            String        @id @default(cuid())
+  orderId       String?       @unique
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId      String
+  course        Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  amount        Float
+  status        PaymentStatus @default(PENDING)
+  paymentMethod String        @default("MIDTRANS")
+  paymentNote   String?       @db.Text
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@unique([userId, courseId])
 }
 
 model Question {

@@ -61,6 +61,13 @@ export default async function PengajarLayout({
       iconColor: "text-purple-600",
       matchTab: "results",
     },
+    {
+      label: "Pendapatan",
+      href: "/pengajar/dashboard?tab=revenue",
+      icon: "purchases",
+      iconColor: "text-emerald-600",
+      matchTab: "revenue",
+    },
   ];
 
   return (

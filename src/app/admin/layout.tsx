@@ -47,7 +47,7 @@ export default async function AdminLayout({
       matchTab: "categories",
     },
     {
-      label: "Pembayaran Kuis",
+      label: "Transaksi & Pembayaran",
       href: "/admin/dashboard?tab=purchases",
       icon: "purchases",
       iconColor: "text-indigo-600",

@@ -65,7 +65,15 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (type === "QUIZ") {
+    if (type === "COURSE") {
+      await prisma.coursePurchase.deleteMany({
+        where: {
+          userId: user.id,
+          courseId: itemId,
+          status: { in: ["PENDING", "REJECTED"] },
+        },
+      });
+    } else if (type === "QUIZ") {
       await prisma.quizPurchase.deleteMany({
         where: {
           userId: user.id,

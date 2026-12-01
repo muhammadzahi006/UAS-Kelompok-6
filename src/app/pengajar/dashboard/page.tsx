@@ -38,60 +38,113 @@ export default async function PengajarDashboardPage({
   const activeTab = searchParams?.tab || "overview";
 
   // Fetch data sesuai tab aktif agar query database lebih ringan dan cepat
-  const [courses, enrollments, quizAttempts] = await Promise.all([
-    prisma.course.findMany({
-      where: { instructorId: user.id },
-      include: {
-        category: { select: { name: true } },
-        sections: {
-          select: {
-            _count: { select: { lessons: true } },
-          },
-        },
-        _count: {
-          select: { enrollments: true, reviews: true },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    }),
-    activeTab === "students"
-      ? prisma.enrollment.findMany({
-          where: { course: { instructorId: user.id } },
-          include: {
-            user: { select: { id: true, name: true, email: true, avatar: true } },
-            course: { select: { id: true, title: true } },
-          },
-          orderBy: { enrolledAt: "desc" },
-        })
-      : Promise.resolve([]),
-    activeTab === "results"
-      ? prisma.quizAttempt.findMany({
-          where: { quiz: { course: { instructorId: user.id } } },
-          include: {
-            user: { select: { id: true, name: true, email: true, avatar: true } },
-            quiz: {
-              select: {
-                id: true,
-                title: true,
-                passingScore: true,
-                course: { select: { id: true, title: true } },
-              },
+  const [courses, enrollments, quizAttempts, coursePurchases, quizPurchases] =
+    await Promise.all([
+      prisma.course.findMany({
+        where: { instructorId: user.id },
+        include: {
+          category: { select: { name: true } },
+          sections: {
+            select: {
+              _count: { select: { lessons: true } },
             },
           },
-          orderBy: { createdAt: "desc" },
-        })
-      : Promise.resolve([]),
-  ]);
+          _count: {
+            select: { enrollments: true, reviews: true },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+      activeTab === "students"
+        ? prisma.enrollment.findMany({
+            where: { course: { instructorId: user.id } },
+            include: {
+              user: { select: { id: true, name: true, email: true, avatar: true } },
+              course: { select: { id: true, title: true } },
+            },
+            orderBy: { enrolledAt: "desc" },
+          })
+        : Promise.resolve([]),
+      activeTab === "results"
+        ? prisma.quizAttempt.findMany({
+            where: { quiz: { course: { instructorId: user.id } } },
+            include: {
+              user: { select: { id: true, name: true, email: true, avatar: true } },
+              quiz: {
+                select: {
+                  id: true,
+                  title: true,
+                  passingScore: true,
+                  course: { select: { id: true, title: true } },
+                },
+              },
+            },
+            orderBy: { createdAt: "desc" },
+          })
+        : Promise.resolve([]),
+      prisma.coursePurchase.findMany({
+        where: { course: { instructorId: user.id } },
+        include: {
+          user: { select: { id: true, name: true, email: true } },
+          course: { select: { id: true, title: true } },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.quizPurchase.findMany({
+        where: { quiz: { course: { instructorId: user.id } } },
+        include: {
+          user: { select: { id: true, name: true, email: true } },
+          quiz: {
+            select: {
+              id: true,
+              title: true,
+              course: { select: { id: true, title: true } },
+            },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+    ]);
+
+  const paidCourseRevenue = coursePurchases
+    .filter((p) => p.status === "PAID")
+    .reduce((acc, p) => acc + p.amount, 0);
+  const paidQuizRevenue = quizPurchases
+    .filter((p) => p.status === "PAID")
+    .reduce((acc, p) => acc + p.amount, 0);
+  const revenueTransactions = [
+    ...coursePurchases.map((p) => ({
+      id: `course-${p.id}`,
+      type: "Kursus" as const,
+      title: p.course.title,
+      studentName: p.user.name,
+      studentEmail: p.user.email,
+      amount: p.amount,
+      paymentMethod: p.paymentMethod,
+      orderId: p.orderId || p.paymentNote || "-",
+      status: p.status,
+      date: p.paidAt || p.createdAt,
+    })),
+    ...quizPurchases.map((p) => ({
+      id: `quiz-${p.id}`,
+      type: "Kuis" as const,
+      title: `${p.quiz.title} (${p.quiz.course.title})`,
+      studentName: p.user.name,
+      studentEmail: p.user.email,
+      amount: p.amount,
+      paymentMethod: p.paymentMethod,
+      orderId: p.paymentNote || "-",
+      status: p.status,
+      date: p.paidAt || p.createdAt,
+    })),
+  ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   const totalCourses = courses.length;
   const totalStudents = courses.reduce(
     (acc, cur) => acc + (cur._count?.enrollments || 0),
     0
   );
-  const totalRevenue = courses.reduce(
-    (acc, cur) => acc + (cur.price || 0) * (cur._count?.enrollments || 0),
-    0
-  );
+  const totalRevenue = paidCourseRevenue + paidQuizRevenue;
 
   return (
     <div className="py-8 px-4 sm:px-6 lg:px-8">
@@ -366,6 +419,126 @@ export default async function PengajarDashboardPage({
                 </table>
               </div>
             )}
+          </div>
+        )}
+
+        {/* TAB: Pendapatan & Transaksi Masuk */}
+        {activeTab === "revenue" && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <p className="text-xs text-slate-500 font-semibold uppercase">
+                  Total Pendapatan Lunas
+                </p>
+                <p className="text-2xl font-black text-emerald-600 mt-1">
+                  {formatRupiah(totalRevenue)}
+                </p>
+              </div>
+              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <p className="text-xs text-slate-500 font-semibold uppercase">
+                  Pendapatan Kursus
+                </p>
+                <p className="text-2xl font-black text-slate-900 mt-1">
+                  {formatRupiah(paidCourseRevenue)}
+                </p>
+              </div>
+              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <p className="text-xs text-slate-500 font-semibold uppercase">
+                  Pendapatan Kuis
+                </p>
+                <p className="text-2xl font-black text-slate-900 mt-1">
+                  {formatRupiah(paidQuizRevenue)}
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                    <DollarSign className="w-5 h-5 text-emerald-600" />
+                    <span>Rincian Transaksi Masuk</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Riwayat pembelian kursus dan kuis berbayar oleh murid Anda.
+                  </p>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">
+                  {revenueTransactions.length} Transaksi
+                </span>
+              </div>
+
+              {revenueTransactions.length === 0 ? (
+                <div className="p-12 text-center text-slate-500 text-sm">
+                  Belum ada transaksi pembayaran pada kursus atau kuis Anda.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-xs font-semibold text-slate-400 uppercase">
+                        <th className="py-3.5 px-6">Murid</th>
+                        <th className="py-3.5 px-6">Item</th>
+                        <th className="py-3.5 px-6">Jenis</th>
+                        <th className="py-3.5 px-6">Metode</th>
+                        <th className="py-3.5 px-6">Nominal</th>
+                        <th className="py-3.5 px-6">Status</th>
+                        <th className="py-3.5 px-6 text-right">Tanggal</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-sm">
+                      {revenueTransactions.map((tx) => (
+                        <tr key={tx.id} className="hover:bg-slate-50/70">
+                          <td className="py-4 px-6">
+                            <div className="font-bold text-slate-900">{tx.studentName}</div>
+                            <div className="text-xs text-slate-500">{tx.studentEmail}</div>
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="font-semibold text-slate-900">{tx.title}</div>
+                            <div className="text-xs text-slate-400 font-mono">{tx.orderId}</div>
+                          </td>
+                          <td className="py-4 px-6">
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
+                              {tx.type}
+                            </span>
+                          </td>
+                          <td className="py-4 px-6 text-xs font-mono text-slate-600">
+                            {tx.paymentMethod}
+                          </td>
+                          <td className="py-4 px-6 font-bold text-slate-900">
+                            {formatRupiah(tx.amount)}
+                          </td>
+                          <td className="py-4 px-6">
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                                tx.status === "PAID"
+                                  ? "bg-emerald-100 text-emerald-700"
+                                  : tx.status === "REJECTED"
+                                  ? "bg-red-100 text-red-700"
+                                  : "bg-amber-100 text-amber-800"
+                              }`}
+                            >
+                              {tx.status === "PAID"
+                                ? "Lunas"
+                                : tx.status === "REJECTED"
+                                ? "Batal / Ditolak"
+                                : "Pending"}
+                            </span>
+                          </td>
+                          <td className="py-4 px-6 text-right text-xs text-slate-500">
+                            {new Date(tx.date).toLocaleDateString("id-ID", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
         )}
 

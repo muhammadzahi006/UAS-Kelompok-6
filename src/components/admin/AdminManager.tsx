@@ -32,6 +32,7 @@ interface AdminManagerProps {
   courses: any[];
   categories: any[];
   quizPurchases?: any[];
+  coursePurchases?: any[];
 }
 
 export default function AdminManager({
@@ -40,6 +41,7 @@ export default function AdminManager({
   courses: initialCourses,
   categories: initialCategories,
   quizPurchases: initialPurchases = [],
+  coursePurchases: initialCoursePurchases = [],
 }: AdminManagerProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -660,17 +662,97 @@ export default function AdminManager({
         </div>
       )}
 
-      {/* Tab 4: Pembayaran Kuis Manual */}
+      {/* Tab 4: Transaksi Kursus & Pembayaran Kuis */}
       {activeTab === "purchases" && (
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden p-6 space-y-6">
-          <div>
-            <h3 className="font-bold text-base text-slate-900">
-              Verifikasi Pembayaran Kuis Berbayar
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Setujui atau tolak konfirmasi pembayaran manual dari murid.
-            </p>
+        <div className="space-y-6">
+          {/* Riwayat Transaksi Kursus */}
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden p-6 space-y-6">
+            <div>
+              <h3 className="font-bold text-base text-slate-900">
+                Riwayat Transaksi Pembelian Kursus
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Daftar seluruh transaksi pembelian kursus berbayar oleh murid melalui Midtrans.
+              </p>
+            </div>
+
+            {initialCoursePurchases.length === 0 ? (
+              <div className="py-10 text-center text-slate-500 text-sm">
+                Belum ada transaksi pembelian kursus.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-100 text-xs font-semibold text-slate-400 uppercase">
+                      <th className="py-3 px-4">Murid</th>
+                      <th className="py-3 px-4">Kursus &amp; Pengajar</th>
+                      <th className="py-3 px-4">Nominal</th>
+                      <th className="py-3 px-4">Order ID / Metode</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4">Tanggal</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {initialCoursePurchases.map((cp) => (
+                      <tr key={cp.id} className="hover:bg-slate-50/70">
+                        <td className="py-3 px-4">
+                          <div className="font-bold text-slate-900">{cp.user?.name}</div>
+                          <div className="text-xs text-slate-500">{cp.user?.email}</div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="font-semibold text-slate-900">{cp.course?.title}</div>
+                          <div className="text-xs text-slate-500">
+                            Pengajar: {cp.course?.instructor?.name}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 font-bold text-slate-900">
+                          {formatRupiah(cp.amount)}
+                        </td>
+                        <td className="py-3 px-4 text-xs text-slate-600">
+                          <div className="font-mono font-semibold">{cp.paymentMethod}</div>
+                          {cp.orderId && (
+                            <div className="text-slate-400 font-mono mt-0.5">{cp.orderId}</div>
+                          )}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                              cp.status === "PAID"
+                                ? "bg-emerald-100 text-emerald-700"
+                                : cp.status === "REJECTED"
+                                ? "bg-red-100 text-red-700"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {cp.status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-xs text-slate-500">
+                          {new Date(cp.paidAt || cp.createdAt).toLocaleDateString("id-ID", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
+
+          {/* Pembayaran Kuis */}
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden p-6 space-y-6">
+            <div>
+              <h3 className="font-bold text-base text-slate-900">
+                Verifikasi Pembayaran Kuis Berbayar
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Setujui atau tolak konfirmasi pembayaran manual dari murid, serta pantau pembayaran Midtrans.
+              </p>
+            </div>
 
           {purchasesList.length === 0 ? (
             <div className="py-12 text-center text-slate-500 text-sm">
@@ -748,6 +830,7 @@ export default function AdminManager({
               </table>
             </div>
           )}
+          </div>
         </div>
       )}
     </div>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import PushNotificationButton from "@/components/notifications/PushNotificationButton";
+import { formatRupiah } from "@/lib/utils";
 import {
   BookOpen,
   Award,
@@ -13,6 +14,7 @@ import {
   ClipboardList,
   Trophy,
   XCircle,
+  CreditCard,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -23,48 +25,94 @@ export default async function MuridDashboardPage() {
     redirect("/login?callbackUrl=/murid/dashboard");
   }
 
-  // Fetch enrollments + certificates + quiz attempts
-  const [enrollments, certificates, quizAttempts] = await Promise.all([
-    prisma.enrollment.findMany({
-      where: { userId: user.id },
-      include: {
-        course: {
-          include: {
-            instructor: { select: { name: true } },
-            category: { select: { name: true } },
-            _count: { select: { sections: true } },
-            quizzes: {
-              select: {
-                id: true,
-                title: true,
-                passingScore: true,
-                _count: { select: { questions: true } },
+  // Fetch enrollments + certificates + quiz attempts + purchase history
+  const [enrollments, certificates, quizAttempts, coursePurchases, quizPurchases] =
+    await Promise.all([
+      prisma.enrollment.findMany({
+        where: { userId: user.id },
+        include: {
+          course: {
+            include: {
+              instructor: { select: { name: true } },
+              category: { select: { name: true } },
+              _count: { select: { sections: true } },
+              quizzes: {
+                select: {
+                  id: true,
+                  title: true,
+                  passingScore: true,
+                  _count: { select: { questions: true } },
+                },
               },
             },
           },
         },
-      },
-      orderBy: { enrolledAt: "desc" },
-    }),
-    prisma.certificate.findMany({
-      where: { userId: user.id },
-      include: {
-        course: { select: { title: true } },
-      },
-      orderBy: { issuedAt: "desc" },
-    }),
-    prisma.quizAttempt.findMany({
-      where: { userId: user.id },
-      include: {
-        quiz: {
-          include: {
-            course: { select: { id: true, title: true } },
+        orderBy: { enrolledAt: "desc" },
+      }),
+      prisma.certificate.findMany({
+        where: { userId: user.id },
+        include: {
+          course: { select: { title: true } },
+        },
+        orderBy: { issuedAt: "desc" },
+      }),
+      prisma.quizAttempt.findMany({
+        where: { userId: user.id },
+        include: {
+          quiz: {
+            include: {
+              course: { select: { id: true, title: true } },
+            },
           },
         },
-      },
-      orderBy: { createdAt: "desc" },
-    }),
-  ]);
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.coursePurchase.findMany({
+        where: { userId: user.id },
+        include: {
+          course: { select: { id: true, title: true, slug: true } },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.quizPurchase.findMany({
+        where: { userId: user.id },
+        include: {
+          quiz: {
+            select: {
+              id: true,
+              title: true,
+              course: { select: { id: true, title: true } },
+            },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+    ]);
+
+  const transactions = [
+    ...coursePurchases.map((p) => ({
+      id: `course-${p.id}`,
+      type: "Kursus" as const,
+      title: p.course.title,
+      subtitle: p.orderId || p.paymentNote || "Pembelian Kursus",
+      amount: p.amount,
+      paymentMethod: p.paymentMethod,
+      status: p.status,
+      date: p.paidAt || p.createdAt,
+      href: `/courses/${p.course.slug}`,
+    })),
+    ...quizPurchases.map((p) => ({
+      id: `quiz-${p.id}`,
+      type: "Kuis" as const,
+      title: p.quiz.title,
+      subtitle: p.paymentNote || p.quiz.course.title,
+      amount: p.amount,
+      paymentMethod: p.paymentMethod,
+      status: p.status,
+      date: p.paidAt || p.createdAt,
+      href: `/murid/courses/${p.quiz.course.id}/quiz/${p.quiz.id}`,
+    })),
+  ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   const totalEnrolled = enrollments.length;
   const completedCourses = enrollments.filter((e) => e.isCompleted || e.progress >= 100).length;
@@ -401,6 +449,94 @@ export default async function MuridDashboardPage() {
             </div>
           </div>
         )}
+
+        {/* Riwayat Transaksi Pembayaran */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+              <CreditCard className="w-5 h-5 text-indigo-600" />
+              <span>Riwayat Transaksi Pembayaran</span>
+            </h2>
+            <span className="text-xs font-semibold text-slate-500">
+              {transactions.length} transaksi
+            </span>
+          </div>
+
+          {transactions.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+              Belum ada riwayat transaksi pembayaran kursus atau kuis.
+            </div>
+          ) : (
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 border-b border-slate-100 text-xs font-bold uppercase text-slate-500">
+                    <tr>
+                      <th className="py-3.5 px-5">Item</th>
+                      <th className="py-3.5 px-5">Jenis</th>
+                      <th className="py-3.5 px-5">Metode</th>
+                      <th className="py-3.5 px-5">Nominal</th>
+                      <th className="py-3.5 px-5">Status</th>
+                      <th className="py-3.5 px-5">Tanggal</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {transactions.map((tx) => (
+                      <tr key={tx.id} className="hover:bg-slate-50/70">
+                        <td className="py-3.5 px-5">
+                          <Link
+                            href={tx.href}
+                            className="font-bold text-slate-900 hover:text-brand-600"
+                          >
+                            {tx.title}
+                          </Link>
+                          <p className="text-xs text-slate-400 font-mono mt-0.5">
+                            {tx.subtitle}
+                          </p>
+                        </td>
+                        <td className="py-3.5 px-5">
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
+                            {tx.type}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-5 text-xs font-mono text-slate-600">
+                          {tx.paymentMethod}
+                        </td>
+                        <td className="py-3.5 px-5 font-bold text-slate-900">
+                          {formatRupiah(tx.amount)}
+                        </td>
+                        <td className="py-3.5 px-5">
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                              tx.status === "PAID"
+                                ? "bg-emerald-100 text-emerald-700"
+                                : tx.status === "REJECTED"
+                                ? "bg-red-100 text-red-700"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {tx.status === "PAID"
+                              ? "Lunas"
+                              : tx.status === "REJECTED"
+                              ? "Ditolak / Batal"
+                              : "Menunggu"}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-5 text-xs text-slate-500">
+                          {new Date(tx.date).toLocaleDateString("id-ID", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Certificates Section */}
         {certificates.length > 0 && (

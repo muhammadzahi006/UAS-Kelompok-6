@@ -179,29 +179,57 @@ export async function fulfillMidtransOrder(params: {
   grossAmount: number;
   paymentType?: string;
 }) {
+  const paymentLabel = params.paymentType
+    ? `MIDTRANS_${params.paymentType.toUpperCase()}`
+    : "MIDTRANS";
+
   if (params.itemType === "COURSE") {
-    await prisma.enrollment.upsert({
-      where: {
-        userId_courseId: {
+    await prisma.$transaction([
+      prisma.enrollment.upsert({
+        where: {
+          userId_courseId: {
+            userId: params.userId,
+            courseId: params.itemId,
+          },
+        },
+        create: {
           userId: params.userId,
           courseId: params.itemId,
+          progress: 0,
+          isCompleted: false,
         },
-      },
-      create: {
-        userId: params.userId,
-        courseId: params.itemId,
-        progress: 0,
-        isCompleted: false,
-      },
-      update: {},
-    });
+        update: {},
+      }),
+      prisma.coursePurchase.upsert({
+        where: {
+          userId_courseId: {
+            userId: params.userId,
+            courseId: params.itemId,
+          },
+        },
+        create: {
+          userId: params.userId,
+          courseId: params.itemId,
+          orderId: params.orderId,
+          amount: params.grossAmount,
+          status: "PAID",
+          paymentMethod: paymentLabel.slice(0, 50),
+          paymentNote: `Midtrans Order: ${params.orderId}`,
+          paidAt: new Date(),
+        },
+        update: {
+          orderId: params.orderId,
+          status: "PAID",
+          paymentMethod: paymentLabel.slice(0, 50),
+          paymentNote: `Midtrans Order: ${params.orderId}`,
+          paidAt: new Date(),
+        },
+      }),
+    ]);
     return;
   }
 
   if (params.itemType === "QUIZ") {
-    const paymentLabel = params.paymentType
-      ? `MIDTRANS_${params.paymentType.toUpperCase()}`
-      : "MIDTRANS";
     await prisma.quizPurchase.upsert({
       where: {
         userId_quizId: {

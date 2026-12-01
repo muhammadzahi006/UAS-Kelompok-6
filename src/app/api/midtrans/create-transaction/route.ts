@@ -67,6 +67,25 @@ export async function POST(req: NextRequest) {
         customerEmail: user.email,
       });
 
+      await prisma.coursePurchase.upsert({
+        where: { userId_courseId: { userId: user.id, courseId: course.id } },
+        create: {
+          userId: user.id,
+          courseId: course.id,
+          orderId,
+          amount: course.price,
+          status: "PENDING",
+          paymentMethod: "MIDTRANS",
+          paymentNote: `Midtrans Order: ${orderId}`,
+        },
+        update: {
+          orderId,
+          status: "PENDING",
+          paymentMethod: "MIDTRANS",
+          paymentNote: `Midtrans Order: ${orderId}`,
+        },
+      });
+
       return NextResponse.json(snap);
     }
 
