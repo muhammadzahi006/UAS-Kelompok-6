@@ -115,6 +115,66 @@ export default function QuizPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.quizId]);
 
+  const handleCheckMidtransStatus = async (orderId: string) => {
+    setPaying(true);
+    setError("");
+    setPaymentMessage("");
+    try {
+      const res = await fetch("/api/midtrans/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.status === "PAID") {
+        await loadQuiz();
+        return;
+      }
+      setPaymentMessage(data.message || data.error || "Status pembayaran belum lunas.");
+      if (data.status === "EXPIRE" || data.status === "CANCEL" || data.status === "DENY") {
+        await loadQuiz();
+      }
+    } catch {
+      setError("Gagal mengecek status pembayaran.");
+    } finally {
+      setPaying(false);
+    }
+  };
+
+  const handleCancelMidtrans = async (orderId?: string) => {
+    setPaying(true);
+    setError("");
+    setPaymentMessage("");
+    try {
+      const res = await fetch("/api/midtrans/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId,
+          type: "QUIZ",
+          itemId: params.quizId,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Gagal membatalkan pembayaran.");
+        return;
+      }
+      if (data.alreadyPaid) {
+        await loadQuiz();
+        return;
+      }
+      setPaymentMessage(
+        data.message || "Pembayaran dibatalkan. Silakan pilih metode pembayaran baru."
+      );
+      setPaymentGate((prev) => (prev ? { ...prev, purchase: null } : prev));
+    } catch {
+      setError("Gagal membatalkan pembayaran.");
+    } finally {
+      setPaying(false);
+    }
+  };
+
   const handleMidtransPay = async () => {
     setPaying(true);
     setError("");
@@ -153,8 +213,9 @@ export default function QuizPage({
         },
         onPending: () => {
           setPaymentMessage(
-            "Menunggu penyelesaian pembayaran Midtrans. Kuis akan otomatis terbuka setelah lunas."
+            "Menunggu penyelesaian pembayaran Midtrans. Anda dapat cek status atau batalkan untuk ganti metode."
           );
+          void loadQuiz();
           setPaying(false);
         },
         onError: () => {
@@ -162,6 +223,7 @@ export default function QuizPage({
           setPaying(false);
         },
         onClose: () => {
+          void loadQuiz();
           setPaying(false);
         },
       });
@@ -263,6 +325,14 @@ export default function QuizPage({
   if (paymentGate) {
     const isPending = paymentGate.purchase?.status === "PENDING";
     const isRejected = paymentGate.purchase?.status === "REJECTED";
+    const midtransOrderMatch = paymentGate.purchase?.paymentNote?.match(
+      /Midtrans Order:\s*([A-Za-z0-9-]+)/
+    );
+    const midtransOrderId = midtransOrderMatch?.[1];
+    const isMidtransPending =
+      isPending &&
+      Boolean(midtransOrderId) &&
+      paymentGate.purchase?.paymentMethod?.startsWith("MIDTRANS");
 
     return (
       <div className="min-h-screen bg-slate-50 py-12 px-4 flex items-center justify-center">
@@ -303,8 +373,43 @@ export default function QuizPage({
           </div>
 
           {isPending && (
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-800 font-medium">
-              Status: <strong>Menunggu Verifikasi Admin</strong>. Anda juga dapat menekan tombol simulasi instan di bawah jika ingin langsung membuka kuis untuk demo.
+            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3 text-xs text-amber-900">
+              <div className="font-medium">
+                {isMidtransPending ? (
+                  <>
+                    Status: <strong>Menunggu Pembayaran Midtrans</strong>{" "}
+                    <span className="font-mono text-[11px]">({midtransOrderId})</span>.
+                    Selesaikan pembayaran atau klik Cek Status / Batalkan untuk ganti metode.
+                  </>
+                ) : (
+                  <>
+                    Status: <strong>Menunggu Verifikasi Admin</strong>. Anda juga dapat menekan tombol simulasi instan di bawah jika ingin langsung membuka kuis untuk demo.
+                  </>
+                )}
+              </div>
+
+              {isMidtransPending && midtransOrderId && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={paying}
+                    onClick={() => handleCheckMidtransStatus(midtransOrderId)}
+                    className="py-2 px-3 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold hover:bg-amber-100 transition-colors disabled:opacity-60 flex items-center justify-center gap-1.5"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Cek Status Pembayaran</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={paying}
+                    onClick={() => handleCancelMidtrans(midtransOrderId)}
+                    className="py-2 px-3 rounded-xl bg-white border border-red-200 text-red-600 font-bold hover:bg-red-50 transition-colors disabled:opacity-60 flex items-center justify-center gap-1.5"
+                  >
+                    <XCircle className="w-3.5 h-3.5" />
+                    <span>Batalkan & Ganti Metode</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

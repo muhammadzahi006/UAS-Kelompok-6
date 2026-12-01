@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import prisma from "@/lib/prisma";
 import {
   fulfillMidtransOrder,
   getMidtransTransactionStatus,
@@ -20,7 +21,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "orderId wajib diisi." }, { status: 400 });
     }
 
-    const tx = await getMidtransTransactionStatus(orderId);
+    let tx;
+    try {
+      tx = await getMidtransTransactionStatus(orderId);
+    } catch (err) {
+      return NextResponse.json({
+        status: "NOT_STARTED",
+        orderId,
+        message:
+          err instanceof Error
+            ? err.message
+            : "Transaksi belum dipilih metodenya atau belum tercatat di Midtrans.",
+      });
+    }
+
     const itemType = tx.custom_field1 as MidtransItemType | undefined;
     const itemId = tx.custom_field2;
     const txUserId = tx.custom_field3;
@@ -33,9 +47,31 @@ export async function POST(req: NextRequest) {
     }
 
     if (!isMidtransSuccessStatus(tx.transaction_status, tx.fraud_status)) {
+      const normalized = tx.transaction_status.toUpperCase();
+      if (
+        (tx.transaction_status === "cancel" ||
+          tx.transaction_status === "expire" ||
+          tx.transaction_status === "deny") &&
+        itemType === "QUIZ"
+      ) {
+        await prisma.quizPurchase.updateMany({
+          where: { userId: user.id, quizId: itemId, status: "PENDING" },
+          data: { status: "REJECTED" },
+        });
+      }
+
+      const messageMap: Record<string, string> = {
+        PENDING: "Pembayaran masih menunggu diselesaikan (Pending).",
+        EXPIRE: "Batas waktu pembayaran sudah habis (Expired). Silakan buat transaksi baru.",
+        CANCEL: "Pembayaran telah dibatalkan.",
+        DENY: "Pembayaran ditolak oleh penyedia pembayaran.",
+      };
+
       return NextResponse.json({
-        status: tx.transaction_status.toUpperCase(),
-        message: "Pembayaran masih diproses atau belum selesai.",
+        status: normalized,
+        orderId: tx.order_id,
+        paymentType: tx.payment_type || null,
+        message: messageMap[normalized] || `Status pembayaran: ${normalized}`,
       });
     }
 
@@ -53,6 +89,8 @@ export async function POST(req: NextRequest) {
       itemType,
       itemId,
       orderId: tx.order_id,
+      paymentType: tx.payment_type || null,
+      message: "Pembayaran berhasil diverifikasi dan lunas!",
     });
   } catch (error) {
     console.error("POST /api/midtrans/verify error:", error);

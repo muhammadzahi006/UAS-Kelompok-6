@@ -123,6 +123,30 @@ export async function getMidtransTransactionStatus(orderId: string) {
   };
 }
 
+export async function cancelMidtransTransaction(orderId: string) {
+  const { serverKey, apiBaseUrl } = getMidtransConfig();
+  if (!serverKey) {
+    throw new Error("MIDTRANS_SERVER_KEY belum dikonfigurasi.");
+  }
+
+  const res = await fetch(`${apiBaseUrl}/${encodeURIComponent(orderId)}/cancel`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      Authorization: getAuthHeader(serverKey),
+    },
+    cache: "no-store",
+  });
+
+  const data = await res.json().catch(() => ({}));
+  // 404 / 412 terjadi jika user menutup Snap sebelum memilih metode bayar — tetap boleh dibatalkan di lokal
+  if (!res.ok && res.status !== 404 && res.status !== 412) {
+    throw new Error(data.status_message || "Gagal membatalkan transaksi Midtrans.");
+  }
+
+  return data;
+}
+
 export function verifyMidtransSignature(params: {
   orderId: string;
   statusCode: string;
