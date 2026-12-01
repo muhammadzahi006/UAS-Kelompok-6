@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { z } from "zod";
 
 const AddQuestionSchema = z.object({
-  text: z.string().min(5, "Teks pertanyaan minimal 5 karakter"),
+  text: z.string().trim().min(1, "Teks pertanyaan wajib diisi"),
   explanation: z.string().optional(),
   order: z.number().optional(),
   weight: z.number().int().min(1).max(100).default(1),

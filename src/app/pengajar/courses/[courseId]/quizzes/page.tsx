@@ -230,7 +230,14 @@ export default function PengajarQuizPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Gagal menyimpan pertanyaan");
+        const detailMsg = data.details
+          ? Object.values(data.details).flat().find(Boolean)
+          : null;
+        setError(
+          (typeof detailMsg === "string" && detailMsg) ||
+            data.error ||
+            "Gagal menyimpan pertanyaan"
+        );
         return;
       }
       setSuccess(
