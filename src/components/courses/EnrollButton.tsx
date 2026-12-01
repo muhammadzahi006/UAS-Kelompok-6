@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { PlayCircle, ArrowRight, Loader2 } from "lucide-react";
+import { loadMidtransSnap } from "@/lib/loadMidtransSnap";
+import { PlayCircle, ArrowRight, Loader2, CreditCard } from "lucide-react";
 
 interface EnrollButtonProps {
   courseId: string;
@@ -23,7 +24,9 @@ export default function EnrollButton({
 
   const handleEnroll = async () => {
     if (!user) {
-      router.push(`/login?callbackUrl=/courses`);
+      const currentPath =
+        typeof window !== "undefined" ? window.location.pathname : "/courses";
+      router.push(`/login?callbackUrl=${encodeURIComponent(currentPath)}`);
       return;
     }
 
@@ -33,9 +36,64 @@ export default function EnrollButton({
     }
 
     setIsLoading(true);
-    setStatusText("Mendaftarkan kursus...");
+    setStatusText(
+      price > 0 ? "Menyiapkan pembayaran Midtrans..." : "Mendaftarkan kursus..."
+    );
 
     try {
+      if (price > 0) {
+        const txRes = await fetch("/api/midtrans/create-transaction", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "COURSE", itemId: courseId }),
+        });
+
+        const txData = await txRes.json();
+        if (!txRes.ok) {
+          alert(txData.error || "Gagal memulai pembayaran Midtrans.");
+          setIsLoading(false);
+          return;
+        }
+
+        const snap = await loadMidtransSnap(
+          txData.clientKey,
+          Boolean(txData.isProduction)
+        );
+
+        snap.pay(txData.token, {
+          onSuccess: async () => {
+            setStatusText("Memverifikasi pembayaran...");
+            const verifyRes = await fetch("/api/midtrans/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ orderId: txData.orderId }),
+            });
+            if (verifyRes.ok) {
+              setStatusText("Pembayaran berhasil! Mengalihkan ke kelas...");
+              router.push(`/murid/courses/${courseId}/learn`);
+              router.refresh();
+            } else {
+              alert("Pembayaran diterima. Silakan refresh halaman dalam beberapa detik.");
+              setIsLoading(false);
+            }
+          },
+          onPending: () => {
+            alert(
+              "Pembayaran menunggu diselesaikan. Setelah Anda transfer/bayar, akses kursus akan otomatis terbuka."
+            );
+            setIsLoading(false);
+          },
+          onError: () => {
+            alert("Pembayaran gagal diproses. Silakan coba lagi.");
+            setIsLoading(false);
+          },
+          onClose: () => {
+            setIsLoading(false);
+          },
+        });
+        return;
+      }
+
       const res = await fetch(`/api/courses/${courseId}/enroll`, {
         method: "POST",
       });
@@ -53,7 +111,11 @@ export default function EnrollButton({
         router.refresh();
       }, 800);
     } catch (err) {
-      alert("Terjadi kesalahan saat pendaftaran.");
+      alert(
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat pendaftaran."
+      );
       setIsLoading(false);
     }
   };
@@ -84,8 +146,9 @@ export default function EnrollButton({
         </>
       ) : (
         <>
+          {price > 0 && <CreditCard className="w-4 h-4" />}
           <span>
-            {price === 0 ? "Daftar Kursus Gratis Sekarang" : "Beli & Daftar Kursus"}
+            {price === 0 ? "Daftar Kursus Gratis Sekarang" : "Bayar via Midtrans & Daftar"}
           </span>
           <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
         </>

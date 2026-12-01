@@ -15,6 +15,7 @@ import {
   CreditCard,
 } from "lucide-react";
 import { formatRupiah } from "@/lib/utils";
+import { loadMidtransSnap } from "@/lib/loadMidtransSnap";
 
 interface Option {
   id: string;
@@ -113,6 +114,66 @@ export default function QuizPage({
     loadQuiz();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.quizId]);
+
+  const handleMidtransPay = async () => {
+    setPaying(true);
+    setError("");
+    setPaymentMessage("");
+    try {
+      const txRes = await fetch("/api/midtrans/create-transaction", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "QUIZ", itemId: params.quizId }),
+      });
+      const txData = await txRes.json();
+      if (!txRes.ok) {
+        setError(txData.error || "Gagal memulai pembayaran Midtrans");
+        setPaying(false);
+        return;
+      }
+
+      const snap = await loadMidtransSnap(
+        txData.clientKey,
+        Boolean(txData.isProduction)
+      );
+
+      snap.pay(txData.token, {
+        onSuccess: async () => {
+          const verifyRes = await fetch("/api/midtrans/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ orderId: txData.orderId }),
+          });
+          if (verifyRes.ok) {
+            await loadQuiz();
+          } else {
+            setPaymentMessage("Pembayaran berhasil. Silakan muat ulang halaman.");
+          }
+          setPaying(false);
+        },
+        onPending: () => {
+          setPaymentMessage(
+            "Menunggu penyelesaian pembayaran Midtrans. Kuis akan otomatis terbuka setelah lunas."
+          );
+          setPaying(false);
+        },
+        onError: () => {
+          setError("Pembayaran Midtrans gagal diproses.");
+          setPaying(false);
+        },
+        onClose: () => {
+          setPaying(false);
+        },
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Gagal memuat pembayaran Midtrans."
+      );
+      setPaying(false);
+    }
+  };
 
   const handlePurchase = async (simulateInstantPay: boolean) => {
     setPaying(true);
@@ -266,6 +327,28 @@ export default function QuizPage({
           )}
 
           <div className="space-y-3">
+            <button
+              type="button"
+              disabled={paying}
+              onClick={handleMidtransPay}
+              className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm transition-colors disabled:opacity-60 flex items-center justify-center gap-2 shadow-md shadow-indigo-600/20"
+            >
+              <CreditCard className="w-4 h-4" />
+              <span>
+                {paying
+                  ? "Menghubungkan Midtrans..."
+                  : "Bayar via Midtrans (QRIS / VA / E-Wallet)"}
+              </span>
+            </button>
+
+            <div className="relative flex py-1 items-center">
+              <div className="flex-grow border-t border-slate-200" />
+              <span className="shrink mx-3 text-[11px] font-semibold uppercase text-slate-400">
+                atau transfer manual
+              </span>
+              <div className="flex-grow border-t border-slate-200" />
+            </div>
+
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Catatan / Referensi Transfer (opsional)
