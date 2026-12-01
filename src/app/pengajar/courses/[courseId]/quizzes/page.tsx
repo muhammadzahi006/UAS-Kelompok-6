@@ -13,6 +13,7 @@ import {
   ChevronDown,
   ChevronUp,
   Users,
+  Loader2,
 } from "lucide-react";
 
 interface Option {
@@ -310,8 +311,128 @@ export default function PengajarQuizPage() {
     );
   }
 
+  const renderQuestionForm = (quizId: string) => (
+    <div className="bg-white rounded-xl border-2 border-brand-300 shadow-sm p-4 space-y-4">
+      <h4 className="font-bold text-slate-900 text-sm">
+        {editingQuestion ? "Edit Soal" : "Tambah Soal Baru"}
+      </h4>
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">
+          Teks Pertanyaan *
+        </label>
+        <textarea
+          value={qForm.text}
+          onChange={(e) => setQForm((p) => ({ ...p, text: e.target.value }))}
+          placeholder="Tulis pertanyaan di sini..."
+          rows={2}
+          className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-300 resize-none"
+        />
+      </div>
+      <div className="space-y-2">
+        <label className="block text-xs font-semibold text-slate-700">
+          Pilihan Jawaban (centang yang benar) *
+        </label>
+        {qForm.options.map((opt, idx) => (
+          <div key={idx} className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={opt.isCorrect}
+              onChange={(e) =>
+                setQForm((p) => ({
+                  ...p,
+                  options: p.options.map((o, i) =>
+                    i === idx ? { ...o, isCorrect: e.target.checked } : o
+                  ),
+                }))
+              }
+              className="w-4 h-4 accent-brand-500 cursor-pointer"
+            />
+            <span className="text-xs font-bold text-slate-500 w-5">
+              {String.fromCharCode(65 + idx)}.
+            </span>
+            <input
+              type="text"
+              value={opt.text}
+              onChange={(e) =>
+                setQForm((p) => ({
+                  ...p,
+                  options: p.options.map((o, i) =>
+                    i === idx ? { ...o, text: e.target.value } : o
+                  ),
+                }))
+              }
+              placeholder={`Pilihan ${String.fromCharCode(65 + idx)}`}
+              className="flex-1 px-3 py-1.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-300"
+            />
+          </div>
+        ))}
+      </div>
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">
+          Penjelasan (opsional)
+        </label>
+        <input
+          type="text"
+          value={qForm.explanation}
+          onChange={(e) => setQForm((p) => ({ ...p, explanation: e.target.value }))}
+          placeholder="Jelaskan mengapa jawaban tersebut benar"
+          className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-300"
+        />
+      </div>
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Bobot soal</label>
+        <input
+          type="number"
+          min={1}
+          max={100}
+          value={qForm.weight}
+          onChange={(e) => setQForm((p) => ({ ...p, weight: Number(e.target.value) }))}
+          className="w-24 px-3 py-1.5 border border-slate-200 rounded-lg text-sm"
+        />
+      </div>
+      <div className="flex gap-2">
+        <button
+          onClick={() => handleSaveQuestion(quizId)}
+          disabled={savingQ}
+          className="px-4 py-1.5 bg-brand-500 text-white font-bold rounded-lg text-xs hover:bg-brand-600 transition-colors disabled:opacity-70"
+        >
+          {savingQ
+            ? "Menyimpan..."
+            : editingQuestion
+              ? "Simpan Perubahan"
+              : "Simpan Soal"}
+        </button>
+        <button
+          onClick={resetQForm}
+          className="px-4 py-1.5 border border-slate-200 text-slate-600 font-bold rounded-lg text-xs hover:bg-slate-50 transition-colors"
+        >
+          Batal
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-slate-50 py-10">
+      {(savingQ || savingQuiz) && (
+        <div
+          className="fixed inset-0 z-50 bg-white/75 backdrop-blur-[2px] flex items-center justify-center p-4"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="bg-white border border-slate-200 shadow-xl rounded-2xl px-6 py-5 flex items-center gap-3.5">
+            <Loader2 className="w-6 h-6 text-brand-600 animate-spin shrink-0" />
+            <div>
+              <p className="text-sm font-bold text-slate-900">
+                {savingQ ? "Menyimpan soal..." : "Menyimpan kuis..."}
+              </p>
+              <p className="text-xs text-slate-500">
+                Mohon tunggu sebentar, sedang mengupload data ke server.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="max-w-5xl mx-auto px-4 space-y-8">
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -547,8 +668,12 @@ export default function PengajarQuizPage() {
                         {/* Questions */}
                         {quiz.questions && quiz.questions.length > 0 ? (
                           <div className="space-y-3">
-                            {quiz.questions.map((q, idx) => (
-                              <div key={q.id} className="bg-white rounded-xl border border-slate-200 p-4">
+                            {quiz.questions.map((q, idx) =>
+                              editingQuestion?.questionId === q.id &&
+                              editingQuestion?.quizId === quiz.id ? (
+                                <div key={q.id}>{renderQuestionForm(quiz.id)}</div>
+                              ) : (
+                                <div key={q.id} className="bg-white rounded-xl border border-slate-200 p-4">
                                 <div className="flex items-start justify-between gap-2 mb-2">
                                   <p className="font-semibold text-slate-900 text-sm">
                                     {idx + 1}. {q.text}
@@ -596,8 +721,9 @@ export default function PengajarQuizPage() {
                                     💡 {q.explanation}
                                   </p>
                                 )}
-                              </div>
-                            ))}
+                                </div>
+                              )
+                            )}
                           </div>
                         ) : (
                           <p className="text-sm text-slate-500 text-center py-4">
@@ -605,99 +731,9 @@ export default function PengajarQuizPage() {
                           </p>
                         )}
 
-                        {/* Add/Edit Question Form */}
-                        {addingQTo === quiz.id ? (
-                          <div className="bg-white rounded-xl border border-brand-200 p-4 space-y-4">
-                            <h4 className="font-bold text-slate-900 text-sm">
-                              {editingQuestion ? "Edit Soal" : "Tambah Soal Baru"}
-                            </h4>
-                            <div>
-                              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                                Teks Pertanyaan *
-                              </label>
-                              <textarea
-                                value={qForm.text}
-                                onChange={(e) => setQForm((p) => ({ ...p, text: e.target.value }))}
-                                placeholder="Tulis pertanyaan di sini..."
-                                rows={2}
-                                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-300 resize-none"
-                              />
-                            </div>
-                            <div className="space-y-2">
-                              <label className="block text-xs font-semibold text-slate-700">
-                                Pilihan Jawaban (centang yang benar) *
-                              </label>
-                              {qForm.options.map((opt, idx) => (
-                                <div key={idx} className="flex items-center gap-2">
-                                  <input
-                                    type="checkbox"
-                                    checked={opt.isCorrect}
-                                    onChange={(e) =>
-                                      setQForm((p) => ({
-                                        ...p,
-                                        options: p.options.map((o, i) =>
-                                          i === idx ? { ...o, isCorrect: e.target.checked } : o
-                                        ),
-                                      }))
-                                    }
-                                    className="w-4 h-4 accent-brand-500 cursor-pointer"
-                                  />
-                                  <span className="text-xs font-bold text-slate-500 w-5">
-                                    {String.fromCharCode(65 + idx)}.
-                                  </span>
-                                  <input
-                                    type="text"
-                                    value={opt.text}
-                                    onChange={(e) =>
-                                      setQForm((p) => ({
-                                        ...p,
-                                        options: p.options.map((o, i) =>
-                                          i === idx ? { ...o, text: e.target.value } : o
-                                        ),
-                                      }))
-                                    }
-                                    placeholder={`Pilihan ${String.fromCharCode(65 + idx)}`}
-                                    className="flex-1 px-3 py-1.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-300"
-                                  />
-                                </div>
-                              ))}
-                            </div>
-                            <div>
-                              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                                Penjelasan (opsional)
-                              </label>
-                              <input
-                                type="text"
-                                value={qForm.explanation}
-                                onChange={(e) => setQForm((p) => ({ ...p, explanation: e.target.value }))}
-                                placeholder="Jelaskan mengapa jawaban tersebut benar"
-                                className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-300"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-xs font-semibold text-slate-700 mb-1">Bobot soal</label>
-                              <input type="number" min={1} max={100} value={qForm.weight} onChange={(e) => setQForm((p) => ({ ...p, weight: Number(e.target.value) }))} className="w-24 px-3 py-1.5 border border-slate-200 rounded-lg text-sm" />
-                            </div>
-                            <div className="flex gap-2">
-                              <button
-                                onClick={() => handleSaveQuestion(quiz.id)}
-                                disabled={savingQ}
-                                className="px-4 py-1.5 bg-brand-500 text-white font-bold rounded-lg text-xs hover:bg-brand-600 transition-colors disabled:opacity-70"
-                              >
-                                {savingQ
-                                  ? "Menyimpan..."
-                                  : editingQuestion
-                                    ? "Simpan Perubahan"
-                                    : "Simpan Soal"}
-                              </button>
-                              <button
-                                onClick={resetQForm}
-                                className="px-4 py-1.5 border border-slate-200 text-slate-600 font-bold rounded-lg text-xs hover:bg-slate-50 transition-colors"
-                              >
-                                Batal
-                              </button>
-                            </div>
-                          </div>
+                        {/* Add Question Form (hanya tampil di bawah saat tambah soal baru) */}
+                        {addingQTo === quiz.id && !editingQuestion ? (
+                          renderQuestionForm(quiz.id)
                         ) : (
                           <button
                             onClick={() => {
